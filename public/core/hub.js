@@ -156,6 +156,8 @@ export class Hub {
       streams: new Set(),
       joinedAt: ++this._seq,
       lastSeen: Date.now(),
+      // Entrou mas ainda não abriu o fluxo: conta como desconectado desde já.
+      disconnectedAt: Date.now(),
     };
     this.players.set(player.pid, player);
     this.log(`jogador entrou: ${player.name}`);
@@ -198,12 +200,16 @@ export class Hub {
     }
     const wasConnected = player.streams.size > 0;
     player.lastSeen = Date.now();
+    player.disconnectedAt = 0;
     player.streams.add(stream);
     stream.send(this.snapshotFor({ role: 'player', id: player.id, name: player.name }));
     if (!wasConnected) this.update();
     return () => {
       player.streams.delete(stream);
-      if (player.streams.size === 0) this.update();
+      if (player.streams.size === 0) {
+        player.disconnectedAt = Date.now();
+        this.update();
+      }
     };
   }
 
@@ -215,15 +221,29 @@ export class Hub {
     return true;
   }
 
-  /** Fecha conexões de jogadores sem sinal há mais de `maxAgeMs`. */
-  sweepStale(maxAgeMs, now = Date.now()) {
+  /**
+   * Manutenção periódica dos jogadores:
+   *  - fecha conexões sem sinal há mais de `maxAgeMs` (aparelho sumiu sem fechar a conexão);
+   *  - remove da sala quem está desconectado há mais de `removeAfter.lobby` (sem jogo) ou
+   *    `removeAfter.game` (com jogo — tolera tela bloqueada por mais tempo).
+   */
+  sweepStale(maxAgeMs, now = Date.now(), removeAfter = null) {
     let changed = false;
     for (const p of this.players.values()) {
       if (!p.streams.size || now - (p.lastSeen || 0) <= maxAgeMs) continue;
       for (const s of p.streams) (s.destroy || s.close).call(s);
       p.streams.clear();
+      p.disconnectedAt = p.disconnectedAt || now;
       changed = true;
       this.log(`conexão sem sinal encerrada: ${p.name}`);
+    }
+    if (removeAfter) {
+      const limit = this.active ? removeAfter.game : removeAfter.lobby;
+      for (const p of Array.from(this.players.values())) {
+        if (p.streams.size || !p.disconnectedAt || now - p.disconnectedAt <= limit) continue;
+        this.removePlayer(p, 'timeout');
+        changed = true;
+      }
     }
     if (changed) this.update();
   }
@@ -367,9 +387,19 @@ export class Hub {
     throw new GameError('Escopo inválido.');
   }
 
+  /** Encerra a sala: avisa todos com `{type:'closed'}` e fecha os fluxos. */
   close() {
     this.endGame();
-    for (const s of this.hostStreams) s.close();
-    for (const p of this.players.values()) for (const s of p.streams) s.close();
+    const msg = { type: 'closed' };
+    for (const s of this.hostStreams) {
+      s.send(msg);
+      s.close();
+    }
+    for (const p of this.players.values()) {
+      for (const s of p.streams) {
+        s.send(msg);
+        s.close();
+      }
+    }
   }
 }

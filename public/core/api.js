@@ -15,11 +15,13 @@ import { GameError } from './errors.js';
 import defaultGames from './games/index.js';
 import qrcode from './vendor/qrcode.mjs';
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.0.1';
 export const MAX_BODY = 16 * 1024;
 export const HEARTBEAT_MS = 15000;
 /** Sem sinal (ping/ação) do jogador por este tempo => conexão considerada morta. */
 export const STALE_MS = 35000;
+/** Desconectado por mais tempo que isso sai da sala (lobby / durante um jogo). */
+export const REMOVE_AFTER = { lobby: 60000, game: 5 * 60000 };
 
 const KEY_MAX_FAILS = 10;
 const KEY_WINDOW_MS = 60000;
@@ -240,7 +242,7 @@ export function createApi(opts = {}) {
     }
   }
 
-  const sweeper = setInterval(() => hub.sweepStale(STALE_MS), 5000);
+  const sweeper = setInterval(() => hub.sweepStale(STALE_MS, Date.now(), opts.removeAfter || REMOVE_AFTER), 5000);
   if (sweeper.unref) sweeper.unref();
 
   return {

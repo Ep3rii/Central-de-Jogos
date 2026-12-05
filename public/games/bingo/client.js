@@ -234,7 +234,14 @@ function mountHost(root, api) {
               ? h('span.badge.warm', null, 'falta 1 🔥')
               : h('span.badge', null, `faltam ${p.missing}`);
       playersList.append(
-        h('li', null, avatar(p.name), h('span.name', null, p.name), h('span', { class: `dot${p.connected ? ' on' : ''}` }), badge)
+        h(
+          'li',
+          { style: { opacity: p.connected ? 1 : 0.6 } },
+          avatar(p.name),
+          h('span.name', null, p.name, p.connected ? null : h('span.muted.small', null, ' · desconectado')),
+          h('span', { class: `dot${p.connected ? ' on' : ''}` }),
+          badge
+        )
       );
     }
 

@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.0.0
+**Última atualização:** 2026-12-05 — versão 2.0.1
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -42,6 +42,8 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-05 | **B9 — jogador que saía continuava na sala do host** (teste real): "🏠 Central" agora sai de verdade (`leave`); desconectados são removidos após 60 s no lobby / 5 min em jogo; lista do host mostra "desconectado". |
+| 2026-12-05 | **B10 — host fechava a sala e o jogador continuava nela** (teste real): o servidor envia `{type:"closed"}` antes de fechar (app espera o envio), o jogador vê "O host encerrou a sala." e para de reconectar; aviso "Sem conexão com a sala" após 15 s offline com opção de sair. |
 | 2026-12-05 | **P1 — validação em aparelhos reais:** partida completa funcionou em Galaxy Tab S10 FE, Galaxy S25 e Galaxy S10e (descoberta de salas, conexão ao host e Bingo). Pendente apenas o ajuste de responsividade (P13). |
 | 2026-12-05 | Revisão 002: "voltar" recriava a sala; "voltar" na central não fazia nada; salas fantasmas na lista; endereço digitado sem verificação; falha de descoberta silenciosa; 503 do servidor saturado travava o `accept`; contraste e áreas seguras. |
 | 2026-12-05 | Android 17: permissão `ACCESS_LOCAL_NETWORK` pedida ao abrir; loopback não dá mais privilégio de host no app. |
@@ -50,6 +52,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Corrige saída do jogador e fechamento da sala (aviso `closed`, remoção automática de desconectados, aviso de conexão perdida); 7 testes novos, validado no emulador; versão 2.0.1 e release `v2.0.1-teste` — resolve B9, B10.
 - 2026-12-05 — Teste real em 3 aparelhos (Galaxy Tab S10 FE, S25, S10e): tudo funcionou; fork antigo `Central-de-Jogos-legado` apagado — resolve P1, cria P13 (responsividade).
 - 2026-12-05 — Pré-lançamento `v2.0.0-teste` publicado no GitHub com o APK de debug (SHA-256 conferido); registrados os alertas do Dependabot em `tar` — cria P12.
 - 2026-12-05 — App versão 2.0.0 (`versionName`); docs corrigidas para Android 8.0+ (minSdk 26); APK de teste publicado no release `v2.0.0-teste` — relacionado a P1/P2.

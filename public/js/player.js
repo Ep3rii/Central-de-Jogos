@@ -110,7 +110,62 @@ function startSession() {
   fill(app, h('p.empty', null, 'Conectando…'));
   gameActive = undefined;
   if (conn) conn.close();
-  conn = connect({ as: 'player', pid, onMessage, onStatus: setStatus });
+  conn = connect({ as: 'player', pid, onMessage, onStatus });
+}
+
+// ---------- conexão perdida ----------
+
+/** Sem conexão por mais que isso: avisa e oferece sair (o host pode ter fechado o app). */
+const LOST_AFTER_MS = 15000;
+let lostTimer = null;
+const lostBanner = h(
+  'div.offline-banner',
+  { role: 'alert', hidden: true },
+  h('span', null, '📡 Sem conexão com a sala. Tentando reconectar…'),
+  h(
+    'div.row',
+    { style: { justifyContent: 'center', marginTop: '6px' } },
+    h('button.compact', { type: 'button', onclick: () => leaveRoom(false) }, appMode ? '🏠 Voltar à central' : 'Sair da sala')
+  )
+);
+document.body.insertBefore(lostBanner, document.getElementById('app'));
+
+function onStatus(state) {
+  setStatus(state);
+  if (state === 'online') {
+    clearTimeout(lostTimer);
+    lostTimer = null;
+    lostBanner.hidden = true;
+  } else if (!lostTimer && lostBanner.hidden) {
+    lostTimer = setTimeout(() => {
+      lostTimer = null;
+      if (conn) lostBanner.hidden = false;
+    }, LOST_AFTER_MS);
+  }
+}
+
+function resetConnectionUi() {
+  clearTimeout(lostTimer);
+  lostTimer = null;
+  lostBanner.hidden = true;
+}
+
+/** Sai da sala (avisa o host se possível) e volta para a central (app) ou para a entrada. */
+async function leaveRoom(notify = true) {
+  if (notify && pid) {
+    try {
+      await post('/api/action', { as: 'player', pid, scope: 'lobby', type: 'leave' });
+    } catch {
+      /* mesmo se falhar, sai localmente */
+    }
+  }
+  if (conn) conn.close();
+  conn = null;
+  pid = null;
+  localStorage.removeItem(PID);
+  resetConnectionUi();
+  if (appMode) location.replace(CENTRAL_URL);
+  else showJoin();
 }
 
 function renderLobby() {
@@ -170,12 +225,22 @@ function onMessage(msg) {
     case 'unknown':
       pid = null;
       localStorage.removeItem(PID);
-      showJoin('A sala foi reiniciada. Entre novamente.');
+      resetConnectionUi();
+      showJoin('Você não está mais na sala (ela foi reiniciada ou você ficou muito tempo desconectado). Entre novamente.');
       break;
     case 'kicked':
       pid = null;
       localStorage.removeItem(PID);
+      resetConnectionUi();
       showJoin('Você foi removido da sala pelo host.');
+      break;
+    case 'closed':
+      pid = null;
+      localStorage.removeItem(PID);
+      resetConnectionUi();
+      conn = null;
+      vibrate([80, 60, 80]);
+      showJoin('O host encerrou a sala.');
       break;
     default:
       break;
@@ -185,21 +250,13 @@ function onMessage(msg) {
 const centralBtn = document.getElementById('central');
 centralBtn.hidden = !appMode;
 centralBtn.addEventListener('click', () => {
-  if (!confirm('Voltar para a central? Você continua na sala e pode voltar depois.')) return;
-  if (conn) conn.close();
-  location.replace(CENTRAL_URL);
+  if (pid && !confirm('Sair da sala e voltar para a central?')) return;
+  leaveRoom(true);
 });
 
-document.getElementById('leave').addEventListener('click', async () => {
+document.getElementById('leave').addEventListener('click', () => {
   if (!confirm('Sair da sala?')) return;
-  try {
-    await post('/api/action', { as: 'player', pid, scope: 'lobby', type: 'leave' });
-  } catch {
-    /* mesmo se falhar, sai localmente */
-  }
-  pid = null;
-  localStorage.removeItem(PID);
-  showJoin();
+  leaveRoom(true);
 });
 
 (async function boot() {

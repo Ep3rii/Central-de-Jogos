@@ -235,7 +235,7 @@ function renderPlayers() {
           'li',
           null,
           avatar(p.name),
-          h('span.name', null, p.name),
+          h('span.name', null, p.name, p.connected ? null : h('span.muted.small', null, ' · desconectado')),
           h('span', { class: `dot${p.connected ? ' on' : ''}`, title: p.connected ? 'Conectado' : 'Desconectado' }),
           h('button.icon-btn', { type: 'button', title: `Remover ${p.name}`, 'aria-label': `Remover ${p.name}`, onclick: () => kick(p) }, '✕')
         )
@@ -349,6 +349,21 @@ function onMessage(msg) {
     slot.event(msg.gameId, msg.event);
   } else if (msg.type === 'toast') {
     toast(msg.message, msg.level);
+  } else if (msg.type === 'closed') {
+    // Servidor encerrou a sala (ex.: host Node.js parado).
+    slot.set(null);
+    gameActive = null;
+    fill(
+      app,
+      h(
+        'div.hero',
+        null,
+        h('img.logo', { src: '/icons/icon.svg', alt: '' }),
+        h('h1', null, 'Sala encerrada'),
+        h('p.muted', null, 'O servidor da sala foi fechado. Os jogadores foram avisados.'),
+        h('button.primary.block', { type: 'button', onclick: () => location.replace('/') }, 'Voltar')
+      )
+    );
   }
 }
 

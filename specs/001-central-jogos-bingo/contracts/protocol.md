@@ -49,6 +49,7 @@ Fluxo SSE (`text/event-stream`). O servidor envia `retry: 2000` e um comentário
 | `toast` | Aviso para um destinatário | `{"type":"toast","message":string,"level":"info"\|"success"\|"error"}` |
 | `unknown` | `pid` não existe (ex.: servidor reiniciou) | `{"type":"unknown"}` — o servidor fecha o fluxo |
 | `kicked` | Jogador removido pelo host | `{"type":"kicked"}` — o servidor fecha o fluxo |
+| `closed` | O host encerrou a sala (painel fechado ou servidor parado) | `{"type":"closed"}` — enviado a jogadores e host antes de fechar; o cliente **não** reconecta |
 
 ```text
 You   = {"role":"host"} | {"role":"player","id":string,"name":string}
@@ -84,4 +85,8 @@ Ações de `game` são repassadas ao plugin ativo (`404` se não houver jogo).
 
 - Todo `state` é um retrato completo: o cliente nunca precisa de diffs nem de histórico.
 - Mudanças são agrupadas: várias mutações no mesmo ciclo geram um único `state` por cliente.
-- Jogador desconectado continua na sala (`connected:false`) até sair ou ser removido.
+- Jogador desconectado continua na sala (`connected:false`) por um tempo limitado: é removido
+  automaticamente após **60 s** desconectado no lobby ou **5 min** durante um jogo (tolera tela
+  bloqueada). Ao voltar depois disso recebe `unknown` e entra de novo.
+- "Sair" e "🏠 Central" no cliente do jogador enviam `leave` (remoção imediata).
+- Clientes `unknown`, `kicked` e `closed` param de reconectar.

@@ -302,3 +302,14 @@ test('ação de jogo recusada ainda difunde o estado (registro do host)', async 
   assert.equal(claim.status, 400);
   await waiting;
 });
+
+test('servidor fechando: jogador conectado recebe "closed" pela rede', async () => {
+  const { app, base } = await start();
+  const j = await post(base, '/api/join', { name: 'Fabi' });
+  const s = openSse(base, { as: 'player', pid: j.body.pid });
+  await s.next((m) => m.type === 'state');
+  const closing = s.wait((m) => m.type === 'closed');
+  await app.close();
+  await closing;
+  s.close();
+});

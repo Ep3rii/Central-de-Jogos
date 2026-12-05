@@ -70,7 +70,8 @@ function httpConnect({ as, pid, key, onMessage, onStatus, onClosed }) {
       } catch {
         return;
       }
-      if (msg.type === 'unknown' || msg.type === 'kicked') stop();
+      // Fim definitivo: não reconectar.
+      if (msg.type === 'unknown' || msg.type === 'kicked' || msg.type === 'closed') stop();
       onMessage(msg);
     };
     es.onerror = () => {

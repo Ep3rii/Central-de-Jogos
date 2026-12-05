@@ -196,6 +196,7 @@ export async function startNativeHost(opts = {}) {
     if (sendClose) {
       st.chain = st.chain.then(() => server.streamClose({ id })).catch(() => {});
     }
+    pendingCloses.push(st.chain);
   }
 
   function openSse(id, open) {
@@ -288,6 +289,8 @@ export async function startNativeHost(opts = {}) {
 
   let stopped = false;
   let pollTimer = null;
+  /** Escritas/fechamentos de fluxo em andamento (para drenar antes de parar o servidor). */
+  const pendingCloses = [];
 
   async function stop() {
     if (stopped) return;
@@ -295,8 +298,13 @@ export async function startNativeHost(opts = {}) {
     if (current === session) current = null;
     clearInterval(pollTimer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
-    api.close(); // fecha os fluxos (jogadores veem a conexão cair)
+    api.close(); // envia {type:'closed'} a todos e fecha os fluxos
     for (const id of Array.from(streams.keys())) finish(id, true);
+    // Espera o aviso "sala encerrada" sair antes de derrubar o servidor (no máximo 1,5 s).
+    await Promise.race([
+      Promise.allSettled(pendingCloses.splice(0)),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]);
     for (const h of handles.splice(0)) {
       try {
         const r = h && h.remove && h.remove();
