@@ -49,6 +49,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — CI: primeira execução verde no GitHub (testes Node 20/22/24 + APK); actions atualizadas para as versões atuais (checkout/setup-node/upload-artifact v7, setup-java v6) — P10 confirmado.
 - 2026-12-05 — Versão 2.0.2: sala em segundo plano, leitor de QR, nomes de sala, CI, P6 fora do repositório e correção de B1–B8 (workflow com 3 agentes, integração no emulador e revisão) — resolve P3, P5, P6, P8, P10, B1–B8; cria P14, P15.
 - 2026-12-05 — Corrige saída do jogador e fechamento da sala (aviso `closed`, remoção automática de desconectados, aviso de conexão perdida); 7 testes novos, validado no emulador; versão 2.0.1 e release `v2.0.1-teste` — resolve B9, B10.
 - 2026-12-05 — Teste real em 3 aparelhos (Galaxy Tab S10 FE, S25, S10e): tudo funcionou; fork antigo `Central-de-Jogos-legado` apagado — resolve P1, cria P13 (responsividade).
