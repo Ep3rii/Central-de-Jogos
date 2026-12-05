@@ -23,6 +23,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P9 | 🟢 | Novos jogos no catálogo (seguir `specs/001-central-jogos-bingo/contracts/game-plugin.md`). | `public/core/games/` |
 | P10 | 🟢 | Pipeline de CI (GitHub Actions): `npm test` + `assembleDebug` a cada push. | `.github/workflows/` |
 | P11 | 🟢 | Endurecimento antes da Play Store: restringir/remover o `FileProvider` (`res/xml/file_paths.xml` expõe `external-path .`) e testar a remoção de `allowMixedContent` no `capacitor.config.json`. | Android |
+| P12 | 🟠 | **Alertas do Dependabot** (10, sendo 9 altos) no pacote `tar`, dependência de desenvolvimento do `@capacitor/cli`. Não vai no APK nem no host Node, mas afeta quem roda `npm install`/build. Atualizar o Capacitor CLI ou aplicar `overrides` no `package.json` e conferir que o build continua passando. | `package.json`, `package-lock.json` |
 
 ## Bugs conhecidos (a corrigir)
 
@@ -48,5 +49,6 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Pré-lançamento `v2.0.0-teste` publicado no GitHub com o APK de debug (SHA-256 conferido); registrados os alertas do Dependabot em `tar` — cria P12.
 - 2026-12-05 — App versão 2.0.0 (`versionName`); docs corrigidas para Android 8.0+ (minSdk 26); APK de teste publicado no release `v2.0.0-teste` — relacionado a P1/P2.
 - 2026-12-05 — Publicação inicial do repositório (v2.0.0): central + Bingo, app Android com host local, licença proprietária; auditoria de segurança pré-publicação (sem segredos nem dados pessoais), `allowBackup=false` — cria P1–P11, B1–B8.
