@@ -48,7 +48,7 @@ const catalogPanel = h('section.panel');
 lobbyView.append(invitePanel, h('div.stack', null, playersPanel, catalogPanel));
 
 const gameTitle = h('h1');
-const playerCount = h('span.chip');
+const playerCount = h('button.chip', { type: 'button', onclick: () => openPlayersModal(), title: 'Ver e remover jogadores' });
 const gameView = h(
   'div',
   null,
@@ -224,30 +224,46 @@ function openInviteModal() {
 
 // ---------- jogadores e catálogo ----------
 
-function renderPlayers() {
-  const players = lobby.players;
-  playerCount.textContent = `👥 ${players.filter((p) => p.connected).length}/${players.length}`;
-  fill(playersPanel, h('h2', null, '👥 Jogadores ', h('span.count', null, String(players.length))));
-  if (!players.length) {
-    playersPanel.append(h('p.empty', null, 'Ninguém entrou ainda. Mostre o QR code! 👆'));
-    return;
-  }
-  playersPanel.append(
-    h(
-      'ul.players',
-      null,
-      players.map((p) =>
+/** Lista de jogadores com o botão de remover (lobby e janela "Jogadores" durante o jogo). */
+function playersList(players) {
+  if (!players.length) return h('p.empty', null, 'Ninguém entrou ainda. Mostre o QR code! 👆');
+  return h(
+    'ul.players',
+    null,
+    players.map((p) =>
+      h(
+        'li',
+        null,
+        avatar(p.name),
+        h('span.name', null, p.name, p.connected ? null : h('span.muted.small', null, ' · desconectado')),
+        h('span', { class: `dot${p.connected ? ' on' : ''}`, title: p.connected ? 'Conectado' : 'Desconectado' }),
         h(
-          'li',
-          null,
-          avatar(p.name),
-          h('span.name', null, p.name, p.connected ? null : h('span.muted.small', null, ' · desconectado')),
-          h('span', { class: `dot${p.connected ? ' on' : ''}`, title: p.connected ? 'Conectado' : 'Desconectado' }),
-          h('button.icon-btn', { type: 'button', title: `Remover ${p.name}`, 'aria-label': `Remover ${p.name}`, onclick: () => kick(p) }, '✕')
+          'button.kick-btn',
+          { type: 'button', title: `Remover ${p.name} da sala`, 'aria-label': `Remover ${p.name} da sala`, onclick: () => kick(p) },
+          '🚫 Remover'
         )
       )
     )
   );
+}
+
+let playersModalBody = null;
+
+function openPlayersModal() {
+  playersModalBody = h('div', null, playersList(lobby ? lobby.players : []));
+  modal('👥 Jogadores na sala', playersModalBody, {
+    onClose: () => {
+      playersModalBody = null;
+    },
+  });
+}
+
+function renderPlayers() {
+  const players = lobby.players;
+  playerCount.textContent = `👥 ${players.filter((p) => p.connected).length}/${players.length}`;
+  playerCount.setAttribute('aria-label', `Jogadores: ${players.length}. Toque para ver ou remover.`);
+  fill(playersPanel, h('h2', null, '👥 Jogadores ', h('span.count', null, String(players.length))), playersList(players));
+  if (playersModalBody) fill(playersModalBody, playersList(players));
 }
 
 function renderCatalog() {

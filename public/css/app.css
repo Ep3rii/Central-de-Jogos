@@ -843,3 +843,59 @@ body.qr-open {
   justify-self: center;
   min-width: 160px;
 }
+
+/* ---------- leitor de QR: espera da permissão ---------- */
+.qr-waiting {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  max-width: 320px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text);
+}
+
+.qr-waiting p {
+  margin: 8px 0 0;
+}
+
+.qr-waiting-icon {
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+.qr-waiting.failed .qr-waiting-icon {
+  opacity: 0.8;
+}
+
+/* ---------- aviso ao voltar para a central ---------- */
+.notice-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius);
+  background: var(--card-2);
+  border: 1px solid var(--accent);
+  font-weight: 700;
+}
+
+.notice-banner span {
+  flex: 1;
+}
+
+/* ---------- botão de remover jogador ---------- */
+.kick-btn {
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 0.85rem;
+  background: transparent;
+  color: var(--danger);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+button.chip {
+  min-height: var(--tap);
+  cursor: pointer;
+}

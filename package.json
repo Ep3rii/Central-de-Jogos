@@ -1,6 +1,6 @@
 {
   "name": "central-de-jogos",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Central de jogos para celulares em rede local (app Android + host Node.js). Primeiro jogo: Bingo.",
   "main": "server/index.js",
   "bin": {

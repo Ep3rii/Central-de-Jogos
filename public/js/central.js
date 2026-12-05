@@ -1,5 +1,5 @@
 // Central (tela inicial do app): nome, catálogo de jogos, salas na rede e entrada por endereço.
-import { h, fill } from './ui.js';
+import { h, fill, toast } from './ui.js';
 import { catalog } from '../core/games/index.js';
 import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName, uniqueRoomName } from './platform.js';
 import { scannerSupported, openScanner, scannerOpen, closeScanner } from './qr-scanner.js';
@@ -461,6 +461,28 @@ fill(
   )
 );
 renderRooms();
+
+// Aviso ao voltar de uma sala (?aviso=closed|kicked|left), vindo da tela do jogador.
+{
+  const AVISOS = {
+    closed: ['🚪 A sala foi encerrada pelo host.', 'info'],
+    kicked: ['🚫 Você foi removido da sala pelo host.', 'error'],
+    left: ['Você saiu da sala.', 'info'],
+  };
+  const params = new URLSearchParams(location.search);
+  const aviso = AVISOS[params.get('aviso')];
+  if (aviso) {
+    history.replaceState(null, '', location.pathname);
+    const banner = h(
+      'div.notice-banner',
+      { role: 'alert' },
+      h('span', null, aviso[0]),
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar aviso', onclick: () => banner.remove() }, '✕')
+    );
+    app.prepend(banner);
+    toast(aviso[0], aviso[1], 5000);
+  }
+}
 
 if (server) {
   startDiscovery();

@@ -150,6 +150,23 @@ function resetConnectionUi() {
   lostBanner.hidden = true;
 }
 
+/**
+ * Leva o jogador de volta à central do app com um aviso (`aviso` = closed | kicked | left).
+ * Fora do app (navegador) fica na tela de entrada desta sala com a mensagem.
+ */
+function exitWithNotice(aviso, message) {
+  pid = null;
+  localStorage.removeItem(PID);
+  resetConnectionUi();
+  if (conn) conn.close();
+  conn = null;
+  if (appMode) {
+    location.replace(`${CENTRAL_URL}?aviso=${encodeURIComponent(aviso)}`);
+    return;
+  }
+  showJoin(message);
+}
+
 /** Sai da sala (avisa o host se possível) e volta para a central (app) ou para a entrada. */
 async function leaveRoom(notify = true) {
   if (notify && pid) {
@@ -164,7 +181,7 @@ async function leaveRoom(notify = true) {
   pid = null;
   localStorage.removeItem(PID);
   resetConnectionUi();
-  if (appMode) location.replace(CENTRAL_URL);
+  if (appMode) location.replace(`${CENTRAL_URL}?aviso=left`);
   else showJoin();
 }
 
@@ -229,18 +246,12 @@ function onMessage(msg) {
       showJoin('Você não está mais na sala (ela foi reiniciada ou você ficou muito tempo desconectado). Entre novamente.');
       break;
     case 'kicked':
-      pid = null;
-      localStorage.removeItem(PID);
-      resetConnectionUi();
-      showJoin('Você foi removido da sala pelo host.');
+      vibrate([80, 60, 80]);
+      exitWithNotice('kicked', 'Você foi removido da sala pelo host.');
       break;
     case 'closed':
-      pid = null;
-      localStorage.removeItem(PID);
-      resetConnectionUi();
-      conn = null;
       vibrate([80, 60, 80]);
-      showJoin('O host encerrou a sala.');
+      exitWithNotice('closed', 'O host encerrou a sala.');
       break;
     default:
       break;
@@ -258,6 +269,29 @@ document.getElementById('leave').addEventListener('click', () => {
   if (!confirm('Sair da sala?')) return;
   leaveRoom(true);
 });
+
+// ---------- botão "voltar" ----------
+
+// Uma entrada extra no histórico faz o "voltar" (botão do Android ou do navegador) cair aqui em vez
+// de sair da página direto: perguntamos antes e, se confirmar, saímos da sala de verdade.
+const BACK_GUARD = { cjGuard: true };
+function armBackGuard() {
+  if (!history.state || !history.state.cjGuard) history.pushState(BACK_GUARD, '');
+}
+window.addEventListener('popstate', () => {
+  if (!pid) {
+    // Fora de uma sala: o "voltar" segue normal (no app, volta para a central).
+    if (appMode) location.replace(CENTRAL_URL);
+    else history.back();
+    return;
+  }
+  if (confirm('Sair da sala? O host deixará de ver você como jogador.')) {
+    leaveRoom(true);
+  } else {
+    armBackGuard();
+  }
+});
+armBackGuard();
 
 (async function boot() {
   try {

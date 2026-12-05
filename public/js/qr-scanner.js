@@ -90,18 +90,36 @@ export function openScanner({ accept, hint = 'Aponte a câmera para o QR code mo
   let closed = false;
   let lastRejected = '';
 
-  const video = h('video.qr-video', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true' });
+  // Sem imagem ainda, a WebView do Android desenha um "pôster" cinza com ícone de play (parece erro):
+  // pôster transparente e vídeo oculto até a câmera transmitir.
+  const video = h('video.qr-video', {
+    playsinline: true,
+    muted: true,
+    autoplay: true,
+    'aria-hidden': 'true',
+    poster: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+  });
+  video.style.visibility = 'hidden';
+  const waiting = h(
+    'div.qr-waiting',
+    null,
+    h('div.qr-waiting-icon', { 'aria-hidden': 'true' }, '📷'),
+    h('p', null, 'Permita o acesso à câmera para ler o QR code da sala.'),
+    h('p.muted.small', null, 'O Android vai perguntar na primeira vez.')
+  );
   // Atributos (não só propriedades) para o Safari iOS tocar o vídeo sem abrir em tela cheia.
   video.setAttribute('playsinline', '');
   video.setAttribute('muted', '');
   video.muted = true;
   const status = h('p.qr-status', { role: 'status', 'aria-live': 'polite' }, 'Abrindo a câmera…');
   const cancelBtn = h('button.qr-cancel', { type: 'button' }, '✕ Cancelar');
+  const frame = h('div.qr-frame', { 'aria-hidden': 'true', hidden: true });
   const overlay = h(
     'div.qr-scanner',
     { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ler QR code da sala' },
     video,
-    h('div.qr-frame', { 'aria-hidden': 'true' }),
+    waiting,
+    frame,
     h('div.qr-bottom', null, h('p.qr-hint', null, hint), status, cancelBtn)
   );
 
@@ -139,6 +157,14 @@ export function openScanner({ accept, hint = 'Aponte a câmera para o QR code mo
 
   function fail(message) {
     stopCamera();
+    video.style.visibility = 'hidden';
+    frame.hidden = true;
+    if (!waiting.isConnected) overlay.insertBefore(waiting, overlay.firstChild);
+    waiting.classList.add('failed');
+    waiting.querySelector('.qr-waiting-icon').textContent = '🚫';
+    // O texto de espera ("Permita… o Android vai perguntar") não vale mais: o erro abaixo explica.
+    for (const el of waiting.querySelectorAll('p')) el.remove();
+    waiting.append(h('p', null, 'Não foi possível usar a câmera.'));
     status.textContent = `⚠️ ${message}`;
     status.classList.add('error');
     cancelBtn.textContent = 'Voltar';
@@ -174,6 +200,12 @@ export function openScanner({ accept, hint = 'Aponte a câmera para o QR code mo
       return;
     }
     video.srcObject = stream;
+    const showVideo = () => {
+      video.style.visibility = 'visible';
+      waiting.remove();
+      frame.hidden = false;
+    };
+    video.addEventListener('playing', showVideo, { once: true });
     try {
       await video.play();
     } catch {

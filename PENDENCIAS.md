@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.0.2
+**Última atualização:** 2026-12-05 — versão 2.0.3
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -19,8 +19,6 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P11 | 🟢 | Endurecimento antes da Play Store: restringir/remover o `FileProvider` (`res/xml/file_paths.xml` expõe `external-path .`) e testar a remoção de `allowMixedContent` no `capacitor.config.json`. | Android |
 | P12 | 🟠 | **Alertas do Dependabot** (10, sendo 9 altos) no pacote `tar`, dependência de desenvolvimento do `@capacitor/cli`. Não vai no APK nem no host Node, mas afeta quem roda `npm install`/build. Atualizar o Capacitor CLI ou aplicar `overrides` no `package.json` e conferir que o build continua passando. | `package.json`, `package-lock.json` |
 | P13 | 🟠 | **Responsividade em telas diferentes precisa ser lapidada** (relato do teste real). Revisar central, painel do host, tela do jogador e cartelas em celular compacto (Galaxy S10e, ~360 dp), celular atual (Galaxy S25, ~384 dp) e tablet (Galaxy Tab S10 FE, retrato e paisagem). | `public/css/app.css`, `public/games/bingo/style.css` |
-| P14 | 🟠 | Validar a **sala em segundo plano** (P3) em aparelhos reais: tela apagada por vários minutos, permissão de notificação negada, app removido dos recentes e otimização de bateria da Samsung/One UI (pode encerrar apps mesmo com serviço em primeiro plano; talvez orientar a desativar a otimização para o app). | Android |
-| P15 | 🟢 | Validar o **leitor de QR** (P5) lendo um QR real nos aparelhos (no emulador só a interface e a permissão foram testadas; a decodificação tem teste unitário). | `public/js/qr-scanner.js` |
 
 ## Bugs conhecidos (a corrigir)
 
@@ -32,6 +30,12 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-05 | **B11 — "voltar" na tela do jogador saía direto, sem aviso** (relato do teste): o "voltar" (Android ou navegador) agora pergunta "Sair da sala?" e, confirmando, sai da sala de verdade (`leave`) e volta à central com o aviso "Você saiu da sala.". |
+| 2026-12-05 | **B12 — tela de permissão da câmera parecia quebrada** (relato do teste): a WebView mostrava o "pôster" cinza de vídeo com ícone de play enquanto a câmera não era liberada; agora o vídeo fica oculto até transmitir e aparece uma tela neutra "Permita o acesso à câmera…" (e 🚫 com mensagem clara se negada). |
+| 2026-12-05 | **B13 — sala fechada deixava o jogador na tela de entrada** (relato do teste): no app o jogador volta à central com o aviso "🚪 A sala foi encerrada pelo host." (expulso: "🚫 Você foi removido da sala pelo host."); no navegador continua na tela de entrada com a mensagem. |
+| 2026-12-05 | **B14 — host não conseguia expulsar jogadores durante o jogo** (relato do teste): o contador "👥" da barra do jogo abre "Jogadores na sala" com "🚫 Remover" em cada jogador (antes só existia no lobby). |
+| 2026-12-05 | **P14 — sala em segundo plano validada em aparelhos reais** (Galaxy Tab S10 FE, S25, S10e): funciona; jogador com o app em segundo plano aparece como "desconectado" e volta ao retomar — comportamento aceito. |
+| 2026-12-05 | **P15 — leitor de QR validado em aparelhos reais:** entrar na sala lendo o QR dentro do app funcionou. |
 | 2026-12-05 | **P3 — sala em segundo plano:** serviço em primeiro plano `HostService` (tipo `connectedDevice`) com notificação "Sala aberta: …" e ação "Fechar sala"; WakeLock parcial; WebView mantida ativa com o app em segundo plano (o Chromium congelava os timers ~70 s após o botão início). Emulador: sorteio automático chegou ao jogador por ~165 s em segundo plano. |
 | 2026-12-05 | **P5 — leitor de QR no app:** "📷 Ler QR code" na central (câmera + `BarcodeDetector` ou jsQR vendorizado, Apache-2.0), confere `/api/room` antes de entrar; permissão `CAMERA` (câmera não obrigatória). |
 | 2026-12-05 | **P6:** `android.overridePathCheck` saiu do repositório e foi para a configuração do Gradle do usuário (`%USERPROFILE%\.gradle\gradle.properties`); a CI não precisa dela. |
@@ -49,6 +53,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Versão 2.0.3: "voltar" pergunta antes de sair da sala; tela de permissão da câmera neutra; sala fechada/expulsão levam à central com aviso; expulsar jogadores durante o jogo; P14 e P15 validados em aparelhos reais — resolve P14, P15, B11–B14.
 - 2026-12-05 — Pré-lançamento `v2.0.2-teste` publicado com o APK 2.0.2 (SHA-256 conferido) para validar P14 e P15 nos aparelhos.
 - 2026-12-05 — CI: primeira execução verde no GitHub (testes Node 20/22/24 + APK); actions atualizadas para as versões atuais (checkout/setup-node/upload-artifact v7, setup-java v6) — P10 confirmado.
 - 2026-12-05 — Versão 2.0.2: sala em segundo plano, leitor de QR, nomes de sala, CI, P6 fora do repositório e correção de B1–B8 (workflow com 3 agentes, integração no emulador e revisão) — resolve P3, P5, P6, P8, P10, B1–B8; cria P14, P15.
