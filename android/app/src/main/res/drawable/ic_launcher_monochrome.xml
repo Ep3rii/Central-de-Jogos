@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon (Android 13+) silhouette of the gamepad. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:translateX="6"
+        android:translateY="5">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M14,26c0,-5 4,-9 9,-9h18c5,0 9,4 9,9v11c0,6 -4,10 -8,10 -3,0 -5,-2 -7,-5h-6c-2,3 -4,5 -7,5 -4,0 -8,-4 -8,-10z M21.5,28a1.5,1.5 0,0 0,0 3h7a1.5,1.5 0,0 0,0 -3z M23.5,24.5h3v3.5h-3z M23.5,31h3v3.5h-3z M40,27m-2.3,0a2.3,2.3 0,1 0,4.6 0a2.3,2.3 0,1 0,-4.6 0 M44.5,31.5m-2.3,0a2.3,2.3 0,1 0,4.6 0a2.3,2.3 0,1 0,-4.6 0" />
+    </group>
+</vector>

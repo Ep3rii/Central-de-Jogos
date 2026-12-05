@@ -1,0 +1,166 @@
+// Utilitários de interface compartilhados (sem dependências).
+
+/**
+ * Cria elementos DOM com segurança (texto sempre via textContent).
+ *   h('button.primary', { onclick }, 'Texto')
+ */
+export function h(tag, props, ...children) {
+  const [name, ...classes] = tag.split('.');
+  const el = document.createElement(name || 'div');
+  if (classes.length) el.className = classes.join(' ');
+  if (props) {
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'class') el.className = [el.className, v].filter(Boolean).join(' ');
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'dataset') Object.assign(el.dataset, v);
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else if (k in el && typeof v !== 'string') el[k] = v;
+      else el.setAttribute(k, String(v));
+    }
+  }
+  append(el, children);
+  return el;
+}
+
+function append(el, children) {
+  for (const c of children) {
+    if (c === null || c === undefined || c === false) continue;
+    if (Array.isArray(c)) append(el, c);
+    else el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+}
+
+export function clear(el) {
+  while (el.firstChild) el.removeChild(el.firstChild);
+  return el;
+}
+
+/** Acrescenta filhos aceitando arrays aninhados e ignorando null/false (ao contrário de Element.append). */
+export function add(el, ...children) {
+  append(el, children);
+  return el;
+}
+
+/** Substitui todo o conteúdo de `el` pelos filhos informados. */
+export function fill(el, ...children) {
+  return add(clear(el), ...children);
+}
+
+export function $(sel, root = document) {
+  return root.querySelector(sel);
+}
+
+/** Avatar redondo com a inicial e uma cor estável derivada do nome. */
+export function avatar(name) {
+  let hash = 0;
+  for (const ch of String(name)) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  const hue = hash % 360;
+  const initial = Array.from(String(name).trim())[0] || '?';
+  return h('span.avatar', { style: { background: `hsl(${hue} 80% 70%)` }, 'aria-hidden': 'true' }, initial.toUpperCase());
+}
+
+/** Logotipo (SVG em /icons/icon.svg). */
+export function logo(cls = 'logo') {
+  return h(`img.${cls}`, { src: '/icons/icon.svg', alt: '', width: 28, height: 28 });
+}
+
+// ---------- avisos (toasts) ----------
+
+let toastBox = null;
+export function toast(message, level = 'info', ms = 3200) {
+  if (!toastBox) {
+    toastBox = h('div.toasts', { role: 'status', 'aria-live': 'polite' });
+    document.body.append(toastBox);
+  }
+  const t = h(`div.toast.${level}`, null, message);
+  toastBox.append(t);
+  setTimeout(() => {
+    t.classList.add('out');
+    setTimeout(() => t.remove(), 300);
+  }, ms);
+}
+
+// ---------- recursos do aparelho ----------
+
+export function vibrate(pattern) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch {
+    /* ignorado */
+  }
+}
+
+const VOICE_KEY = 'cj.voice';
+export function voiceEnabled() {
+  return localStorage.getItem(VOICE_KEY) !== 'off' && 'speechSynthesis' in window;
+}
+export function setVoiceEnabled(on) {
+  localStorage.setItem(VOICE_KEY, on ? 'on' : 'off');
+  if (!on && 'speechSynthesis' in window) speechSynthesis.cancel();
+}
+export function speak(text) {
+  if (!voiceEnabled()) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'pt-BR';
+    u.rate = 0.95;
+    const voice = speechSynthesis.getVoices().find((v) => /^pt(-|_)BR/i.test(v.lang));
+    if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+  } catch {
+    /* ignorado */
+  }
+}
+
+/** Mantém a tela acesa (somente em contexto seguro, ex.: localhost). */
+export async function keepAwake() {
+  if (!('wakeLock' in navigator)) return;
+  let lock = null;
+  const request = async () => {
+    try {
+      lock = await navigator.wakeLock.request('screen');
+    } catch {
+      /* ignorado */
+    }
+  };
+  await request();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && (!lock || lock.released)) request();
+  });
+}
+
+/** Status de conexão no cabeçalho. */
+export function setStatus(state) {
+  const el = document.getElementById('status');
+  if (!el) return;
+  el.dataset.state = state;
+  el.title = state === 'online' ? 'Conectado' : 'Reconectando…';
+  el.setAttribute('aria-label', el.title);
+}
+
+/** Diálogo modal simples. Retorna função para fechar. */
+export function modal(title, content, { onClose } = {}) {
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener('keydown', onKey);
+    if (onClose) onClose();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') close();
+  };
+  const overlay = h(
+    'div.modal-overlay',
+    { onclick: (e) => e.target === overlay && close() },
+    h(
+      'div.modal',
+      { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('div.modal-head', null, h('h2', null, title), h('button.icon-btn', { onclick: close, 'aria-label': 'Fechar' }, '✕')),
+      content
+    )
+  );
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
+  return close;
+}

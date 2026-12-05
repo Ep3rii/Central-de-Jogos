@@ -1,0 +1,31 @@
+Central de Jogos
+Copyright (c) 2026 Ep3rii (https://github.com/Ep3rii). Todos os direitos reservados.
+
+Este software, incluindo código-fonte, aplicativo compilado, documentação, especificações,
+artes e demais arquivos deste repositório (o "Software"), é propriedade exclusiva do titular
+acima.
+
+O código está publicado apenas para consulta. NENHUMA licença é concedida: é proibido copiar,
+modificar, mesclar, publicar, distribuir, sublicenciar, vender, compilar e distribuir binários,
+ou criar obras derivadas do Software, no todo ou em parte, sem autorização prévia e por escrito
+do titular. Ver o código neste repositório ou fazer o "fork" exigido pelos Termos de Serviço do
+GitHub não concede nenhum direito adicional.
+
+O SOFTWARE É FORNECIDO "NO ESTADO EM QUE SE ENCONTRA", SEM GARANTIAS DE QUALQUER TIPO, EXPRESSAS
+OU IMPLÍCITAS. EM NENHUMA HIPÓTESE O TITULAR SERÁ RESPONSÁVEL POR QUALQUER RECLAMAÇÃO, DANO OU
+OUTRA RESPONSABILIDADE DECORRENTE DO USO DO SOFTWARE.
+
+Para pedidos de licenciamento, abra uma issue em https://github.com/Ep3rii/Central-de-Jogos.
+
+-------------------------------------------------------------------------------
+Componentes de terceiros (mantêm suas próprias licenças):
+
+- qrcode-generator 2.0.4 — Copyright (c) 2009 Kazuhiko Arase — Licença MIT
+  (public/core/vendor/qrcode.mjs). "QR Code" é marca registrada da DENSO WAVE INCORPORATED.
+- Capacitor e @capacitor/app — Copyright (c) Ionic — Licença MIT (ferramentas de build e
+  runtime do app Android; código do template em android/).
+- Gradle Wrapper — Apache License 2.0 (android/gradle/wrapper/).
+
+Origem: o projeto começou a partir de um bingo web de @Ep3rii e @Dinizddc publicado sob a
+Unlicense (domínio público). O código atual foi reescrito; aquele material de origem continua em
+domínio público.

@@ -1,0 +1,38 @@
+{
+  "name": "central-de-jogos",
+  "version": "2.0.0",
+  "description": "Central de jogos para celulares em rede local (app Android + host Node.js). Primeiro jogo: Bingo.",
+  "main": "server/index.js",
+  "bin": {
+    "central-de-jogos": "server/index.js"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test",
+    "prepare": "node scripts/setup-hooks.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "bingo",
+    "party-game",
+    "lan",
+    "mobile",
+    "android",
+    "capacitor"
+  ],
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ep3rii/Central-de-Jogos.git"
+  }
+}

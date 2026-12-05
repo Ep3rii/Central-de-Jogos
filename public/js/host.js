@@ -1,0 +1,541 @@
+// Painel do host: convite (QR), jogadores, catálogo e jogo ativo.
+import { h, clear, fill, add, toast, setStatus, modal, speak, keepAwake, vibrate, voiceEnabled, setVoiceEnabled, avatar } from './ui.js';
+import { post, getInfo, connect, setTransport } from './net.js';
+import { createGameSlot } from './games.js';
+import { qrSvg } from '../core/api.js';
+import { isNative, getAppPlugin, listen, defaultRoomName } from './platform.js';
+import { startNativeHost, stopNativeHost } from './native-host.js';
+
+const app = document.getElementById('app');
+const KEY_STORE = 'cj.hostKey';
+const URL_STORE = 'cj.joinUrl';
+const IP_STORE = 'cj.manualIp';
+
+const params = new URLSearchParams(location.search);
+let key = params.get('key') || sessionStorage.getItem(KEY_STORE) || '';
+if (params.has('key')) {
+  // Tira a chave da barra de endereço (mantém os demais parâmetros, ex.: ?game=).
+  const rest = new URLSearchParams(params);
+  rest.delete('key');
+  const qs = rest.toString();
+  history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : ''));
+}
+
+/** ?game=<id>: abre a configuração desse jogo assim que o painel carregar (uma vez). */
+const wantedGame = params.get('game');
+let autoSetupPending = Boolean(wantedGame);
+
+/** No app Android o próprio aparelho é o servidor da sala. */
+const NATIVE = isNative();
+let nativeHost = null;
+
+let info = null;
+let lobby = null;
+let gameActive = null; // id do jogo ativo
+let conn = null;
+
+// Elementos persistentes (para não perder foco/rolagem a cada atualização).
+const lobbyView = h('div.grid-2');
+const invitePanel = h('section.panel.invite');
+const playersPanel = h('section.panel');
+const catalogPanel = h('section.panel');
+lobbyView.append(invitePanel, h('div.stack', null, playersPanel, catalogPanel));
+
+const gameTitle = h('h1');
+const playerCount = h('span.chip');
+const gameView = h(
+  'div',
+  null,
+  h(
+    'div.gamebar',
+    null,
+    gameTitle,
+    playerCount,
+    h('button', { type: 'button', onclick: openInviteModal }, '📲 Convidar'),
+    h('button.danger', { type: 'button', onclick: endGame }, 'Encerrar jogo')
+  ),
+  h('div', { id: 'game-slot' })
+);
+const slot = createGameSlot(gameView.querySelector('#game-slot'), (gameId) => ({
+  role: 'host',
+  me: null,
+  send: (type, payload) => action('game', type, payload).then((d) => d.result),
+  toast,
+  lobby: () => lobby,
+  vibrate,
+  speak,
+  gameId,
+}));
+
+// ---------- ações ----------
+
+function action(scope, type, payload) {
+  return post('/api/action', { as: 'host', key: key || undefined, scope, type, payload });
+}
+
+async function endGame() {
+  if (!confirm('Encerrar o jogo atual e voltar ao lobby?')) return;
+  try {
+    await action('lobby', 'endGame');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function kick(player) {
+  if (!confirm(`Remover ${player.name} da sala?`)) return;
+  try {
+    await action('lobby', 'kick', { playerId: player.id });
+    toast(`${player.name} foi removido.`);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+// ---------- convite ----------
+
+function portSuffix() {
+  if (nativeHost) return nativeHost.port === 80 ? '' : `:${nativeHost.port}`;
+  return location.port && location.port !== '80' ? `:${location.port}` : '';
+}
+
+/** QR gerado aqui mesmo (no app, /api/qr.svg cairia no servidor de assets do próprio app). */
+function qrDataUrl(text) {
+  try {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg(text))}`;
+  } catch {
+    return null;
+  }
+}
+
+function currentJoinUrl() {
+  const manual = localStorage.getItem(IP_STORE);
+  if (manual) return `http://${manual}${portSuffix()}/`;
+  const saved = localStorage.getItem(URL_STORE);
+  if (saved && info.urls.includes(saved)) return saved;
+  return info.joinUrl;
+}
+
+function hostLink(url) {
+  return url ? `${url}host?key=${encodeURIComponent(info.hostKey || key)}` : null;
+}
+
+function inviteContent() {
+  const url = currentJoinUrl();
+  const box = h('div');
+  if (url) {
+    const qr = qrDataUrl(url);
+    add(
+      box,
+      qr ? h('img.qr', { src: qr, alt: `QR code para ${url}` }) : null,
+      h('p.muted.small', null, 'Conecte-se à mesma rede Wi‑Fi (ou ao hotspot deste aparelho) e leia o QR code, ou acesse:'),
+      h('div.join-url', null, url.replace(/\/$/, ''))
+    );
+  } else {
+    box.append(
+      h('p', null, '⚠️ Não foi possível detectar o endereço deste aparelho na rede.'),
+      h(
+        'p.muted.small',
+        null,
+        NATIVE
+          ? 'Ligue o Wi‑Fi ou o roteador (hotspot) deste celular. Se preferir, informe o IP manualmente abaixo.'
+          : 'Informe o IP manualmente abaixo (veja em Configurações › Wi‑Fi › detalhes da rede).'
+      )
+    );
+  }
+
+  const ipInput = h('input', {
+    inputmode: 'decimal',
+    placeholder: 'ex.: 192.168.0.10',
+    value: localStorage.getItem(IP_STORE) || '',
+    'aria-label': 'IP deste aparelho',
+  });
+  const details = h(
+    'details.more',
+    { open: !url },
+    h('summary', null, 'Outros endereços e opções'),
+    info.urls.length > 1
+      ? h(
+          'label.field',
+          null,
+          h('span', null, 'Endereço anunciado'),
+          h(
+            'select',
+            {
+              onchange: (e) => {
+                localStorage.setItem(URL_STORE, e.target.value);
+                localStorage.removeItem(IP_STORE);
+                refreshInvite();
+              },
+            },
+            info.urls.map((u) => h('option', { value: u, selected: u === url }, u))
+          )
+        )
+      : null,
+    h(
+      'form',
+      {
+        style: { marginTop: '10px' },
+        onsubmit: (e) => {
+          e.preventDefault();
+          const v = ipInput.value.trim();
+          if (v && !/^[\w.-]+$/.test(v)) return toast('IP inválido.', 'error');
+          if (v) localStorage.setItem(IP_STORE, v);
+          else localStorage.removeItem(IP_STORE);
+          refreshInvite();
+        },
+      },
+      h('label.field', null, h('span', null, 'IP manual (deixe vazio para automático)')),
+      h('div.row', null, h('div.grow', null, ipInput), h('button', { type: 'submit' }, 'Usar'))
+    ),
+    h(
+      'p.muted.small',
+      null,
+      'Controlar o painel de outro aparelho: chave de host ',
+      h('strong', null, info.hostKey || key),
+      url ? [' — abra ', h('code', null, hostLink(url))] : null
+    )
+  );
+  box.append(details);
+  return box;
+}
+
+let inviteModalWrap = null;
+
+function refreshInvite() {
+  fill(invitePanel, h('h2', null, '📲 Convide os jogadores'), inviteContent());
+  if (inviteModalWrap) fill(inviteModalWrap, inviteContent());
+}
+
+function openInviteModal() {
+  inviteModalWrap = h('div.invite', null, inviteContent());
+  modal('Convide os jogadores', inviteModalWrap, {
+    onClose: () => {
+      inviteModalWrap = null;
+    },
+  });
+}
+
+// ---------- jogadores e catálogo ----------
+
+function renderPlayers() {
+  const players = lobby.players;
+  playerCount.textContent = `👥 ${players.filter((p) => p.connected).length}/${players.length}`;
+  fill(playersPanel, h('h2', null, '👥 Jogadores ', h('span.count', null, String(players.length))));
+  if (!players.length) {
+    playersPanel.append(h('p.empty', null, 'Ninguém entrou ainda. Mostre o QR code! 👆'));
+    return;
+  }
+  playersPanel.append(
+    h(
+      'ul.players',
+      null,
+      players.map((p) =>
+        h(
+          'li',
+          null,
+          avatar(p.name),
+          h('span.name', null, p.name),
+          h('span', { class: `dot${p.connected ? ' on' : ''}`, title: p.connected ? 'Conectado' : 'Desconectado' }),
+          h('button.icon-btn', { type: 'button', title: `Remover ${p.name}`, 'aria-label': `Remover ${p.name}`, onclick: () => kick(p) }, '✕')
+        )
+      )
+    )
+  );
+}
+
+function renderCatalog() {
+  fill(catalogPanel, 
+    h('h2', null, '🎮 Escolha um jogo'),
+    h(
+      'div.catalog',
+      null,
+      lobby.games.map((g) =>
+        h(
+          'button.game-card',
+          { type: 'button', onclick: () => openGameSetup(g) },
+          h('span.icon', { 'aria-hidden': 'true' }, g.icon || '🎲'),
+          h('span.title', null, g.name),
+          h('span.desc', null, g.description)
+        )
+      ),
+      h(
+        'div.game-card.soon.btn',
+        { 'aria-disabled': 'true' },
+        h('span.icon', { 'aria-hidden': 'true' }, '✨'),
+        h('span.title', null, 'Mais jogos em breve'),
+        h('span.desc', null, 'A central aceita novos jogos como plugins.')
+      )
+    )
+  );
+}
+
+function optionField(spec) {
+  if (spec.type === 'boolean') {
+    return h('label.check', null, h('input', { type: 'checkbox', name: spec.key, checked: Boolean(spec.default) }), spec.label);
+  }
+  if (spec.type === 'select') {
+    return h(
+      'label.field',
+      null,
+      h('span', null, spec.label),
+      h('select', { name: spec.key }, spec.choices.map((c) => h('option', { value: c.value, selected: c.value === spec.default }, c.label)))
+    );
+  }
+  return h(
+    'label.field',
+    null,
+    h('span', null, spec.label),
+    h('input', { type: 'number', name: spec.key, value: spec.default, min: spec.min, max: spec.max, inputmode: 'numeric' })
+  );
+}
+
+function openGameSetup(game) {
+  const connected = lobby.players.length;
+  const form = h('form.stack', null, game.options.map(optionField));
+  const warn =
+    connected < game.minPlayers ? h('p.muted.small', null, `Este jogo precisa de pelo menos ${game.minPlayers} jogador(es).`) : null;
+  const start = h('button.primary.block.big', { type: 'submit' }, `Iniciar ${game.name}`);
+  add(form, warn, start);
+  const close = modal(`${game.icon || ''} ${game.name}`, form);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const options = {};
+    for (const spec of game.options) {
+      const el = form.elements[spec.key];
+      if (spec.type === 'boolean') options[spec.key] = el.checked;
+      else if (spec.type === 'number') options[spec.key] = Number(el.value);
+      else options[spec.key] = el.value;
+    }
+    start.disabled = true;
+    try {
+      await action('lobby', 'startGame', { gameId: game.id, options });
+      close();
+    } catch (err) {
+      toast(err.message, 'error');
+      start.disabled = false;
+    }
+  });
+}
+
+// ---------- mensagens do servidor ----------
+
+function onMessage(msg) {
+  if (msg.type === 'state') {
+    lobby = msg.lobby;
+    renderPlayers();
+    if (msg.game) {
+      if (gameActive !== msg.game.id) {
+        gameActive = msg.game.id;
+        gameTitle.textContent = msg.game.name;
+        fill(app, gameView);
+      }
+      slot.set(msg.game);
+    } else {
+      if (gameActive !== null || !app.contains(lobbyView)) {
+        gameActive = null;
+        slot.set(null);
+        renderCatalog();
+        fill(app, lobbyView);
+      }
+      if (autoSetupPending) {
+        autoSetupPending = false;
+        const g = lobby.games.find((x) => x.id === wantedGame);
+        if (g) openGameSetup(g);
+      }
+    }
+    if (msg.game) autoSetupPending = false;
+  } else if (msg.type === 'event') {
+    slot.event(msg.gameId, msg.event);
+  } else if (msg.type === 'toast') {
+    toast(msg.message, msg.level);
+  }
+}
+
+// ---------- autenticação do host ----------
+
+function showKeyForm(error) {
+  const input = h('input', { autocomplete: 'off', autocapitalize: 'characters', placeholder: 'Chave exibida no console do host', 'aria-label': 'Chave de host' });
+  fill(app, 
+    h(
+      'div.hero',
+      null,
+      h('img.logo', { src: '/icons/icon.svg', alt: '' }),
+      h('h1', null, 'Painel do host'),
+      h('p.muted', null, 'Este aparelho não é o host. Para controlar a sala daqui, informe a chave de host mostrada no aparelho que está rodando o servidor.'),
+      error ? h('p', { style: { color: 'var(--danger)' } }, error) : null,
+      h(
+        'form.stack',
+        {
+          onsubmit: (e) => {
+            e.preventDefault();
+            key = input.value.trim().toUpperCase();
+            boot();
+          },
+        },
+        input,
+        h('button.primary.block', { type: 'submit' }, 'Entrar como host'),
+        h('a.btn.block', { href: '/', style: { width: '100%' } }, 'Entrar como jogador')
+      )
+    )
+  );
+  input.focus();
+}
+
+async function boot() {
+  try {
+    info = await getInfo(key);
+  } catch {
+    fill(app, h('p.empty', null, 'Não foi possível falar com o servidor. Tentando de novo…'));
+    setTimeout(boot, 2500);
+    return;
+  }
+  if (!info.isHost) {
+    sessionStorage.removeItem(KEY_STORE);
+    showKeyForm(key ? 'Chave inválida.' : null);
+    return;
+  }
+  if (key) sessionStorage.setItem(KEY_STORE, key);
+  refreshInvite();
+  keepAwake();
+  if (conn) conn.close();
+  let wasOffline = false;
+  conn = connect({
+    as: 'host',
+    key,
+    onMessage,
+    onStatus: (s) => {
+      setStatus(s);
+      // Servidor pode ter reiniciado: nova chave e, talvez, novos endereços.
+      if (s === 'online' && wasOffline) {
+        getInfo(key)
+          .then((i) => {
+            if (i.isHost) {
+              info = i;
+              refreshInvite();
+            }
+          })
+          .catch(() => {});
+      }
+      wasOffline = s === 'offline';
+    },
+    onClosed: async () => {
+      try {
+        const i = await getInfo(key);
+        if (!i.isHost) {
+          conn.close();
+          sessionStorage.removeItem(KEY_STORE);
+          showKeyForm('Chave inválida ou servidor reiniciado. Informe a chave atual.');
+        }
+      } catch {
+        /* servidor fora do ar: continua tentando */
+      }
+    },
+  });
+}
+
+// ---------- app Android: sala neste aparelho ----------
+
+let closing = false;
+
+async function closeRoom(ask = true) {
+  if (closing) return;
+  if (ask && !confirm('Fechar a sala? Os jogadores serão desconectados.')) return;
+  closing = true;
+  if (conn) conn.close();
+  conn = null;
+  try {
+    await stopNativeHost();
+  } catch {
+    /* ignorado */
+  }
+  location.replace('/'); // não deixa o painel (que cria a sala) no histórico
+}
+
+function setupNativeChrome() {
+  const statusEl = document.getElementById('status');
+  const btn = h('button.danger.compact', { type: 'button', id: 'close-room', onclick: () => closeRoom() }, 'Fechar sala');
+  statusEl.parentNode.insertBefore(btn, statusEl);
+
+  // Botão voltar do Android: fecha um diálogo aberto ou pergunta se deve fechar a sala.
+  const backHandle = listen(getAppPlugin(), 'backButton', () => {
+    const overlay = document.querySelector('.modal-overlay');
+    if (overlay) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      return;
+    }
+    closeRoom();
+  });
+  window.addEventListener('pagehide', () => {
+    backHandle.then((hd) => hd.remove());
+    if (!closing) {
+      closing = true;
+      stopNativeHost().catch(() => {});
+    }
+  });
+}
+
+async function bootNative() {
+  fill(app, h('p.empty', null, 'Criando a sala…'));
+  try {
+    nativeHost = await startNativeHost({
+      roomName: defaultRoomName(),
+      onAddressesChange: () => {
+        if (!info) return;
+        getInfo()
+          .then((i) => {
+            info = i;
+            refreshInvite();
+          })
+          .catch(() => {});
+      },
+    });
+  } catch (err) {
+    fill(
+      app,
+      h(
+        'div.hero',
+        null,
+        h('img.logo', { src: '/icons/icon.svg', alt: '' }),
+        h('h1', null, 'Não foi possível criar a sala'),
+        h('p.muted', null, err && err.message ? err.message : 'Erro desconhecido.'),
+        h(
+          'div.stack',
+          null,
+          h('button.primary.block', { type: 'button', onclick: () => bootNative() }, 'Tentar de novo'),
+          h('button.block', { type: 'button', onclick: () => location.replace('/') }, 'Voltar à central')
+        )
+      )
+    );
+    return;
+  }
+  setTransport(nativeHost.transport);
+  boot();
+  if (nativeHost.needsLocalNetwork) {
+    toast('Permita o acesso à rede local (Dispositivos próximos) nas configurações do app para outros celulares encontrarem a sala.', 'error', 8000);
+  }
+}
+
+// ---------- voz ----------
+
+const voiceBtn = document.getElementById('voice');
+function syncVoice() {
+  const on = voiceEnabled();
+  voiceBtn.textContent = on ? '🔊' : '🔇';
+  voiceBtn.setAttribute('aria-pressed', String(on));
+  voiceBtn.title = on ? 'Narração ligada' : 'Narração desligada';
+  voiceBtn.hidden = !('speechSynthesis' in window);
+}
+voiceBtn.addEventListener('click', () => {
+  setVoiceEnabled(!voiceEnabled());
+  syncVoice();
+  if (voiceEnabled()) speak('Narração ligada');
+});
+syncVoice();
+
+if (NATIVE) {
+  setupNativeChrome();
+  bootNative();
+} else {
+  boot();
+}

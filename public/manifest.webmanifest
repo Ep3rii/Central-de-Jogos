@@ -1,0 +1,15 @@
+{
+  "name": "Central de Jogos",
+  "short_name": "Jogos",
+  "description": "Jogos em grupo na rede local: um aparelho é o host, todos jogam pelo celular.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1226",
+  "theme_color": "#0f1226",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

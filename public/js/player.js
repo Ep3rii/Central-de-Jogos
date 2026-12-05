@@ -1,0 +1,214 @@
+// Aplicativo do jogador: entrada com apelido, lobby e jogo ativo.
+import { h, clear, fill, toast, setStatus, vibrate, avatar } from './ui.js';
+import { post, getInfo, connect } from './net.js';
+import { createGameSlot } from './games.js';
+
+const app = document.getElementById('app');
+const topbar = document.getElementById('topbar');
+const meName = document.getElementById('me-name');
+const PID = 'cj.pid';
+const NAME = 'cj.name';
+
+// Modo app (?app=1): a página foi aberta pela central do app Android.
+const APP_FLAG = 'cj.app';
+const CENTRAL_URL = 'http://localhost/';
+const params = new URLSearchParams(location.search);
+if (params.get('app') === '1') sessionStorage.setItem(APP_FLAG, '1');
+const appMode = sessionStorage.getItem(APP_FLAG) === '1';
+const prefillName = (params.get('name') || '').trim().slice(0, 20);
+if (params.has('app') || params.has('name')) history.replaceState(null, '', location.pathname);
+
+let pid = localStorage.getItem(PID);
+let me = null;
+let lobby = null;
+let conn = null;
+let gameActive = null;
+let isHostDevice = false;
+
+const lobbyView = h('div.stack');
+const gameSlotEl = h('div');
+const slot = createGameSlot(gameSlotEl, (gameId) => ({
+  role: 'player',
+  get me() {
+    return me;
+  },
+  send: (type, payload) =>
+    post('/api/action', { as: 'player', pid, scope: 'game', type, payload }).then((d) => d.result),
+  toast,
+  lobby: () => lobby,
+  vibrate,
+  speak: () => {},
+  gameId,
+}));
+
+// ---------- entrada ----------
+
+function showJoin(message) {
+  if (conn) conn.close();
+  conn = null;
+  slot.set(null);
+  gameActive = null;
+  topbar.hidden = true;
+  const input = h('input', {
+    name: 'name',
+    maxlength: 20,
+    autocomplete: 'nickname',
+    enterkeyhint: 'go',
+    placeholder: 'Seu apelido',
+    value: prefillName || localStorage.getItem(NAME) || '',
+    'aria-label': 'Seu apelido',
+    required: true,
+  });
+  const btn = h('button.primary.block.big', { type: 'submit' }, 'Entrar na sala');
+  const form = h(
+    'form.stack',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name) return input.focus();
+        btn.disabled = true;
+        try {
+          const res = await post('/api/join', { name, pid: pid || undefined });
+          pid = res.pid;
+          localStorage.setItem(PID, pid);
+          localStorage.setItem(NAME, res.name);
+          startSession();
+        } catch (err) {
+          toast(err.message, 'error');
+          btn.disabled = false;
+        }
+      },
+    },
+    input,
+    btn
+  );
+  fill(app, 
+    h(
+      'div.hero',
+      null,
+      h('img.logo', { src: '/icons/icon.svg', alt: '' }),
+      h('h1', null, 'Central de Jogos'),
+      h('p.muted', null, 'Diga como quer ser chamado e entre na sala.'),
+      message ? h('p', { role: 'alert', style: { color: 'var(--accent)' } }, message) : null,
+      form,
+      appMode
+        ? h('button.block', { type: 'button', style: { marginTop: '12px' }, onclick: () => location.replace(CENTRAL_URL) }, '🏠 Voltar à central')
+        : null,
+      isHostDevice && !appMode
+        ? h('p.small', { style: { marginTop: '24px' } }, 'Este aparelho é o host. ', h('a', { href: '/host' }, 'Abrir painel do host →'))
+        : null
+    )
+  );
+  if (!input.value) input.focus();
+}
+
+// ---------- sessão ----------
+
+function startSession() {
+  topbar.hidden = false;
+  fill(app, h('p.empty', null, 'Conectando…'));
+  gameActive = undefined;
+  if (conn) conn.close();
+  conn = connect({ as: 'player', pid, onMessage, onStatus: setStatus });
+}
+
+function renderLobby() {
+  const players = lobby.players;
+  fill(lobbyView, 
+    h(
+      'section.panel',
+      { style: { textAlign: 'center' } },
+      h('div', { style: { fontSize: '3rem' } }, '⏳'),
+      h('h2', { style: { justifyContent: 'center' } }, `Olá, ${me.name}!`),
+      h('p.muted', null, lobby.hostConnected ? 'Aguardando o host escolher um jogo…' : 'Aguardando o host se conectar…')
+    ),
+    h(
+      'section.panel',
+      null,
+      h('h2', null, '👥 Na sala ', h('span.count', null, String(players.length))),
+      h(
+        'div.chips',
+        null,
+        players.map((p) =>
+          h('span.chip', { style: { opacity: p.connected ? 1 : 0.5 } }, avatar(p.name), p.id === me.id ? `${p.name} (você)` : p.name)
+        )
+      )
+    )
+  );
+}
+
+function onMessage(msg) {
+  switch (msg.type) {
+    case 'state': {
+      me = msg.you;
+      lobby = msg.lobby;
+      meName.textContent = me.name;
+      if (msg.game) {
+        if (gameActive !== msg.game.id) {
+          gameActive = msg.game.id;
+          fill(app, gameSlotEl);
+          vibrate(80);
+        }
+        slot.set(msg.game);
+      } else {
+        if (gameActive !== null) {
+          gameActive = null;
+          slot.set(null);
+          fill(app, lobbyView);
+        }
+        renderLobby();
+      }
+      break;
+    }
+    case 'event':
+      slot.event(msg.gameId, msg.event);
+      break;
+    case 'toast':
+      toast(msg.message, msg.level);
+      break;
+    case 'unknown':
+      pid = null;
+      localStorage.removeItem(PID);
+      showJoin('A sala foi reiniciada. Entre novamente.');
+      break;
+    case 'kicked':
+      pid = null;
+      localStorage.removeItem(PID);
+      showJoin('Você foi removido da sala pelo host.');
+      break;
+    default:
+      break;
+  }
+}
+
+const centralBtn = document.getElementById('central');
+centralBtn.hidden = !appMode;
+centralBtn.addEventListener('click', () => {
+  if (!confirm('Voltar para a central? Você continua na sala e pode voltar depois.')) return;
+  if (conn) conn.close();
+  location.replace(CENTRAL_URL);
+});
+
+document.getElementById('leave').addEventListener('click', async () => {
+  if (!confirm('Sair da sala?')) return;
+  try {
+    await post('/api/action', { as: 'player', pid, scope: 'lobby', type: 'leave' });
+  } catch {
+    /* mesmo se falhar, sai localmente */
+  }
+  pid = null;
+  localStorage.removeItem(PID);
+  showJoin();
+});
+
+(async function boot() {
+  try {
+    const info = await getInfo();
+    isHostDevice = Boolean(info.isHost);
+  } catch {
+    /* segue sem a informação */
+  }
+  if (pid) startSession();
+  else showJoin();
+})();

@@ -1,0 +1,131 @@
+# 🎮 Central de Jogos
+
+Jogos em grupo **pelo celular, na rede local, sem internet**. É um **app Android**: na central você
+escolhe o jogo e toca em **Criar sala** — o próprio celular vira o host. Os outros entram pelo app
+(a sala aparece sozinha na lista) ou pelo navegador, lendo o QR code.
+
+Primeiro jogo disponível: **🎱 Bingo** (75 bolas).
+
+## Como funciona
+
+```text
+              Wi‑Fi ou hotspot do host
+ ┌──────────────────┐                     ┌────────────────────┐
+ │  HOST (app)      │ ◀──── app ───────▶  │ Jogador 1 (app)    │
+ │  servidor local  │ ◀──── navegador ─▶  │ Jogador 2 (QR)     │
+ │  + painel        │ ◀──── app ───────▶  │ Jogador N          │
+ └──────────────────┘                     └────────────────────┘
+```
+
+- O host mantém o estado oficial do jogo e confere cada BINGO.
+- Os jogadores recebem tudo em tempo real e reconectam sozinhos se a tela bloquear.
+- Nada sai da rede local; não há contas nem servidores na internet.
+
+## Usar o app (Android 7+)
+
+1. Instale o APK (`app-debug.apk`, veja [Gerar o APK](#gerar-o-apk)) — permita "instalar apps
+   desconhecidos" quando o Android pedir.
+2. Abra o app e, no Android 17+, permita **Dispositivos próximos / rede local** — sem isso as salas
+   não são encontradas.
+3. **Host**: informe seu nome → no jogo, toque em **➕ Criar sala**. O painel mostra o QR code e o
+   endereço. Mantenha o painel aberto (a tela fica acesa sozinha). **Fechar sala** encerra tudo.
+4. **Jogador com o app**: abra a central → **📡 Salas na rede** → toque na sala. Se ela não
+   aparecer, digite o endereço mostrado pelo host (ex.: `192.168.0.10:8080`).
+5. **Jogador sem o app**: leia o QR code do painel com a câmera e jogue pelo navegador.
+
+Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectarem a ele.
+
+## Bingo
+
+- Cartelas 5×5 B‑I‑N‑G‑O com centro livre, únicas em cada rodada (1 a 4 por jogador).
+- Padrões de vitória: linha (horizontal, vertical ou diagonal), quatro cantos, letra X, moldura e cartela cheia.
+- Sorteio manual ou automático (3 a 60 s), com narração por voz no painel do host.
+- Jogadores marcam os números tocando na cartela (ou ativam a marcação automática).
+- O host confere o BINGO automaticamente; empates na mesma bola são aceitos.
+- Painel do host com tabuleiro 1–75, ranking de "quem está perto", vencedores e registro da rodada.
+
+## Problemas comuns
+
+| Sintoma | Solução |
+| --- | --- |
+| A sala não aparece na lista | Mesma Wi‑Fi? Redes de visitantes bloqueiam a busca: digite o endereço ou use o hotspot do host. |
+| Nada carrega no app (Android 17+) | Configurações › Apps › Central de Jogos › Permissões › permita **Dispositivos próximos**. |
+| Celular não abre o endereço | Confirme a mesma rede. Algumas redes isolam aparelhos: use o hotspot do host. |
+| Sala caiu | O host saiu do painel ou o celular dele bloqueou por muito tempo; crie a sala de novo. |
+
+## Gerar o APK
+
+Requisitos: Node.js ≥ 20, JDK 21 e Android SDK (ex.: instalado pelo Android Studio).
+
+```bash
+npm install                      # Capacitor (somente ferramentas de build)
+npx cap sync android             # copia public/ para o projeto Android
+cd android && ./gradlew assembleDebug   # Windows: gradlew.bat assembleDebug
+# APK: android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Crie `android/local.properties` com `sdk.dir=<caminho do Android SDK>` se o Gradle não encontrar o SDK.
+Para publicar na Play Store é preciso um build de release assinado (`./gradlew bundleRelease`).
+
+## Host em um computador (opcional)
+
+O mesmo núcleo roda em Node.js, sem `npm install`:
+
+```bash
+npm start            # ou: node server/index.js [--port 8080] [--ip 192.168.0.10] [--key CHAVE]
+```
+
+Abra `http://localhost:8080/host` no computador; os jogadores usam o QR code ou o app (endereço
+digitado). Permita o Node.js em **redes privadas** se o firewall perguntar.
+
+## Adicionar um novo jogo
+
+Cada jogo é um plugin com duas partes:
+
+1. `public/core/games/<id>.js` — regras e estado (autoritativo; roda no app e no Node);
+2. `public/games/<id>/client.js` (+ `style.css`) — telas do host e do jogador.
+
+Registre-o em `public/core/games/index.js` — ele aparece sozinho na central. Contratos:
+[plugin de jogo](specs/001-central-jogos-bingo/contracts/game-plugin.md),
+[protocolo de rede](specs/001-central-jogos-bingo/contracts/protocol.md) e
+[ponte nativa Android](specs/002-app-android/contracts/native-bridge.md).
+
+O projeto usa [Spec Kit](https://github.com/github/spec-kit): para um novo jogo, rode
+`/speckit-specify` no Claude Code e siga `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`.
+A constituição está em [`.specify/memory/constitution.md`](.specify/memory/constitution.md).
+
+## Desenvolvimento
+
+```bash
+npm test     # núcleo, API e servidor (node --test)
+```
+
+```text
+public/            conteúdo do app (Capacitor webDir)
+  index.html       central (tela inicial)
+  host.html        painel do host
+  play.html        tela do jogador (servida pelo host a apps e navegadores)
+  core/            núcleo compartilhado: api, sala, jogos (ES modules)
+  js/              telas, transporte, ponte nativa (native-host.js)
+  games/<id>/      clientes dos jogos
+android/           projeto Android + LocalServerPlugin.java (HTTP/SSE/NSD)
+server/            host Node.js (adaptador do núcleo)
+tests/             testes automatizados
+specs/             especificações (Spec Kit): 001 central + Bingo, 002 app Android
+```
+
+## Pendências e bugs
+
+A lista viva de pendências e bugs conhecidos está em [PENDENCIAS.md](PENDENCIAS.md) e é
+atualizada a cada commit (garantido pelo hook em `.githooks/`, ativado por `npm install`).
+
+## Licença
+
+**Software proprietário — todos os direitos reservados** (ver [LICENSE](LICENSE)). O código está
+publicado apenas para consulta; copiar, modificar ou distribuir exige autorização por escrito.
+
+Componentes de terceiros mantêm suas licenças: `qrcode-generator` © Kazuhiko Arase (MIT),
+[Capacitor](https://capacitorjs.com) (MIT). "QR Code" é marca registrada da DENSO WAVE.
+O projeto nasceu de um bingo web de [@Ep3rii](https://github.com/Ep3rii) e
+[@Dinizddc](https://github.com/Dinizddc).

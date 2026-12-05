@@ -1,0 +1,31 @@
+#!/bin/sh
+# Central de Jogos — exige que PENDENCIAS.md acompanhe todo commit.
+# Ativado por `npm install` (script "prepare") ou: git config core.hooksPath .githooks
+# Emergência: PULAR_PENDENCIAS=1 git commit ...   (registre o motivo no próximo commit)
+
+if [ "$PULAR_PENDENCIAS" = "1" ]; then
+  echo "pre-commit: verificação de PENDENCIAS.md ignorada (PULAR_PENDENCIAS=1)." >&2
+  exit 0
+fi
+
+if ! git diff --cached --name-only | grep -qx "PENDENCIAS.md"; then
+  echo "" >&2
+  echo "✖ Commit bloqueado: atualize PENDENCIAS.md." >&2
+  echo "  - registre bugs/pendências novos ou mova os resolvidos;" >&2
+  echo "  - acrescente uma linha em '## Histórico' descrevendo este commit;" >&2
+  echo "  - depois: git add PENDENCIAS.md" >&2
+  echo "" >&2
+  exit 1
+fi
+
+# Bloqueia arquivos que nunca devem ir para o repositório.
+blocked=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)(local\.properties|\.env(\..*)?|.*\.(jks|keystore|p12|pem|key))$|google-services\.json$')
+if [ -n "$blocked" ]; then
+  echo "" >&2
+  echo "✖ Commit bloqueado: arquivos sensíveis no commit:" >&2
+  echo "$blocked" | sed 's/^/    /' >&2
+  echo "  Remova com: git restore --staged <arquivo>" >&2
+  exit 1
+fi
+
+exit 0

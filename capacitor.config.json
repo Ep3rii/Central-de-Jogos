@@ -1,0 +1,18 @@
+{
+  "appId": "com.centraldejogos.app",
+  "appName": "Central de Jogos",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "http",
+    "hostname": "localhost",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
