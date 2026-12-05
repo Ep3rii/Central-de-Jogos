@@ -7,9 +7,6 @@
     "hostname": "localhost",
     "cleartext": true
   },
-  "android": {
-    "allowMixedContent": true
-  },
   "plugins": {
     "SystemBars": {
       "style": "DARK"

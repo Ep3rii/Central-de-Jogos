@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider do Capacitor: usado só por BridgeWebChromeClient para fotos de <input type="file" capture>,
+  gravadas em getExternalFilesDir(Environment.DIRECTORY_PICTURES). Expõe apenas essa pasta privada do app
+  (antes: todo o armazenamento externo "." e o cache inteiro).
+-->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <external-files-path name="my_images" path="Pictures/" />
 </paths>

@@ -59,7 +59,7 @@ Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectare
 
 ## Gerar o APK
 
-Requisitos: Node.js ≥ 20, JDK 21 e Android SDK (ex.: instalado pelo Android Studio).
+Requisitos: Node.js ≥ 24 (exigido pelo Capacitor CLI), JDK 21 e Android SDK (ex.: instalado pelo Android Studio).
 
 ```bash
 npm install                      # Capacitor (somente ferramentas de build)

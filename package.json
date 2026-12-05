@@ -34,5 +34,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Ep3rii/Central-de-Jogos.git"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }

@@ -16,8 +16,6 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
 | P7 | 🟢 | Permitir que o host **também jogue** no mesmo aparelho. | `host.js` |
 | P9 | 🟢 | Novos jogos no catálogo (seguir `specs/001-central-jogos-bingo/contracts/game-plugin.md`). | `public/core/games/` |
-| P11 | 🟢 | Endurecimento antes da Play Store: restringir/remover o `FileProvider` (`res/xml/file_paths.xml` expõe `external-path .`) e testar a remoção de `allowMixedContent` no `capacitor.config.json`. | Android |
-| P12 | 🟠 | **Alertas do Dependabot** (10, sendo 9 altos) no pacote `tar`, dependência de desenvolvimento do `@capacitor/cli`. Não vai no APK nem no host Node, mas afeta quem roda `npm install`/build. Atualizar o Capacitor CLI ou aplicar `overrides` no `package.json` e conferir que o build continua passando. | `package.json`, `package-lock.json` |
 | P13 | 🟠 | **Responsividade em telas diferentes precisa ser lapidada** (relato do teste real). Revisar central, painel do host, tela do jogador e cartelas em celular compacto (Galaxy S10e, ~360 dp), celular atual (Galaxy S25, ~384 dp) e tablet (Galaxy Tab S10 FE, retrato e paisagem). | `public/css/app.css`, `public/games/bingo/style.css` |
 
 ## Bugs conhecidos (a corrigir)
@@ -30,6 +28,8 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-05 | **P12 — alertas do Dependabot no `tar`** (16 alertas, 15 altos): `overrides` força `tar ^8.0.2` (8.1.3) sob o `@capacitor/cli` 9.1.0, que ainda pede `^7.5.3`. O CLI só usa `tar.extract({file, cwd})` (`cap add` e migração iOS), API mantida no 8.x — extração do template Android testada; `npm audit`: 0 vulnerabilidades. Remover o override quando o Capacitor adotar o `tar` 8. |
+| 2026-12-05 | **P11 — endurecimento:** `FileProvider` restrito a `external-files-path Pictures/` (única pasta usada pelo Capacitor para fotos de `<input type=file capture>`; antes expunha todo o armazenamento externo e o cache); `android.allowMixedContent` removido (o app só usa `http://localhost` e endereços `http` da rede). |
 | 2026-12-05 | **B11 — "voltar" na tela do jogador saía direto, sem aviso** (relato do teste): o "voltar" (Android ou navegador) agora pergunta "Sair da sala?" e, confirmando, sai da sala de verdade (`leave`) e volta à central com o aviso "Você saiu da sala.". |
 | 2026-12-05 | **B12 — tela de permissão da câmera parecia quebrada** (relato do teste): a WebView mostrava o "pôster" cinza de vídeo com ícone de play enquanto a câmera não era liberada; agora o vídeo fica oculto até transmitir e aparece uma tela neutra "Permita o acesso à câmera…" (e 🚫 com mensagem clara se negada). |
 | 2026-12-05 | **B13 — sala fechada deixava o jogador na tela de entrada** (relato do teste): no app o jogador volta à central com o aviso "🚪 A sala foi encerrada pelo host." (expulso: "🚫 Você foi removido da sala pelo host."); no navegador continua na tela de entrada com a mensagem. |
@@ -53,6 +53,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Segurança: `tar` 8 via `overrides` (0 vulnerabilidades no `npm audit`), `FileProvider` restrito e `allowMixedContent` removido; README: build exige Node ≥ 24 — resolve P11, P12.
 - 2026-12-05 — Versão 2.0.3: "voltar" pergunta antes de sair da sala; tela de permissão da câmera neutra; sala fechada/expulsão levam à central com aviso; expulsar jogadores durante o jogo; P14 e P15 validados em aparelhos reais — resolve P14, P15, B11–B14.
 - 2026-12-05 — Pré-lançamento `v2.0.2-teste` publicado com o APK 2.0.2 (SHA-256 conferido) para validar P14 e P15 nos aparelhos.
 - 2026-12-05 — CI: primeira execução verde no GitHub (testes Node 20/22/24 + APK); actions atualizadas para as versões atuais (checkout/setup-node/upload-artifact v7, setup-java v6) — P10 confirmado.
