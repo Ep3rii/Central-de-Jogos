@@ -48,4 +48,5 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — App versão 2.0.0 (`versionName`); docs corrigidas para Android 8.0+ (minSdk 26); APK de teste publicado no release `v2.0.0-teste` — relacionado a P1/P2.
 - 2026-12-05 — Publicação inicial do repositório (v2.0.0): central + Bingo, app Android com host local, licença proprietária; auditoria de segurança pré-publicação (sem segredos nem dados pessoais), `allowBackup=false` — cria P1–P11, B1–B8.

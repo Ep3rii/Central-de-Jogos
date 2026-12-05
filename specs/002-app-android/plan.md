@@ -20,7 +20,7 @@ compartilhada com o host Node.js.
 
 **Testing**: `node --test` (núcleo, API, servidor Node); E2E no emulador Android (adb + Playwright)
 
-**Target Platform**: Android 7.0+ (minSdk 24, targetSdk 36); navegadores móveis para jogadores sem app
+**Target Platform**: Android 8.0+ (minSdk 26, targetSdk 37); navegadores móveis para jogadores sem app
 
 **Project Type**: mobile app (Capacitor) + web app compartilhada
 

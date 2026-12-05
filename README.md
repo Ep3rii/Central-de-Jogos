@@ -21,7 +21,7 @@ Primeiro jogo disponível: **🎱 Bingo** (75 bolas).
 - Os jogadores recebem tudo em tempo real e reconectam sozinhos se a tela bloquear.
 - Nada sai da rede local; não há contas nem servidores na internet.
 
-## Usar o app (Android 7+)
+## Usar o app (Android 8+)
 
 1. Instale o APK (`app-debug.apk`, veja [Gerar o APK](#gerar-o-apk)) — permita "instalar apps
    desconhecidos" quando o Android pedir.

@@ -106,6 +106,6 @@ A tela inicial do app lista os jogos disponíveis com ícone e descrição, e pa
 
 ## Assumptions
 
-- Android 7.0+ (API 24+), via APK instalado manualmente (publicação na Play Store fora do escopo).
+- Android 8.0+ (API 26+), via APK instalado manualmente (publicação na Play Store fora do escopo).
 - O host mantém o app aberto em primeiro plano durante a partida (é a tela do jogo).
 - iOS fica para uma feature futura (exige Mac/Xcode e servidor nativo em Swift).
