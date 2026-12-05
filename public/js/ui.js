@@ -114,21 +114,26 @@ export function speak(text) {
   }
 }
 
-/** Mantém a tela acesa (somente em contexto seguro, ex.: localhost). */
+/** Mantém a tela acesa (somente em contexto seguro, ex.: localhost). Pode ser chamada várias vezes. */
+let wakeLock = null;
+let wakeListening = false;
+async function requestWakeLock() {
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+  } catch {
+    /* ignorado */
+  }
+}
 export async function keepAwake() {
   if (!('wakeLock' in navigator)) return;
-  let lock = null;
-  const request = async () => {
-    try {
-      lock = await navigator.wakeLock.request('screen');
-    } catch {
-      /* ignorado */
-    }
-  };
-  await request();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && (!lock || lock.released)) request();
-  });
+  if (!wakeListening) {
+    // Um único ouvinte, mesmo que o painel chame keepAwake() a cada reconexão.
+    wakeListening = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && (!wakeLock || wakeLock.released)) requestWakeLock();
+    });
+  }
+  if (!wakeLock || wakeLock.released) await requestWakeLock();
 }
 
 /** Status de conexão no cabeçalho. */
@@ -140,15 +145,26 @@ export function setStatus(state) {
   el.setAttribute('aria-label', el.title);
 }
 
+/** Modais abertos, do mais antigo ao mais recente (Esc fecha só o do topo). */
+const modalStack = [];
+
 /** Diálogo modal simples. Retorna função para fechar. */
 export function modal(title, content, { onClose } = {}) {
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     overlay.remove();
+    const i = modalStack.indexOf(close);
+    if (i >= 0) modalStack.splice(i, 1);
     document.removeEventListener('keydown', onKey);
     if (onClose) onClose();
   };
   const onKey = (e) => {
-    if (e.key === 'Escape') close();
+    if (e.key !== 'Escape' || modalStack[modalStack.length - 1] !== close) return;
+    // Impede que o mesmo Esc chegue ao modal de baixo depois que este sair da pilha.
+    e.stopImmediatePropagation();
+    close();
   };
   const overlay = h(
     'div.modal-overlay',
@@ -160,6 +176,7 @@ export function modal(title, content, { onClose } = {}) {
       content
     )
   );
+  modalStack.push(close);
   document.addEventListener('keydown', onKey);
   document.body.append(overlay);
   return close;

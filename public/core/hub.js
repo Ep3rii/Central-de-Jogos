@@ -1,6 +1,8 @@
 import { GameError } from './errors.js';
 
 const MAX_NAME = 20;
+/** Nome da sala: "Sala de " + apelido (até 20) + sufixo " (n)" de desempate. */
+export const MAX_ROOM_NAME = 40;
 
 /** Hex aleatório criptográfico (Web Crypto: navegador, WebView e Node ≥ 19). */
 export function randomHex(bytes) {
@@ -9,11 +11,11 @@ export function randomHex(bytes) {
   return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function cleanName(raw) {
+export function cleanName(raw, max = MAX_NAME) {
   if (typeof raw !== 'string') return '';
   // Remove caracteres de controle e espaços repetidos.
   return Array.from(raw.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim())
-    .slice(0, MAX_NAME)
+    .slice(0, max)
     .join('')
     .trim();
 }
@@ -59,7 +61,7 @@ export class Hub {
    */
   constructor({ games, random = Math.random, log = () => {}, roomName = 'Central de Jogos' }) {
     this.games = games;
-    this.roomName = cleanName(roomName) || 'Central de Jogos';
+    this.roomName = cleanName(roomName, MAX_ROOM_NAME) || 'Central de Jogos';
     this.random = random;
     this.log = log;
     /** @type {Map<string, {pid:string,id:string,name:string,streams:Set<any>,joinedAt:number}>} pid -> jogador */

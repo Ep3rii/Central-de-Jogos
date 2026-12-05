@@ -154,7 +154,22 @@ function mountHost(root, api) {
   }
 
   drawBtn.addEventListener('click', () => send('draw', {}, drawBtn));
-  autoSel.addEventListener('change', () => send('setAuto', { seconds: Number(autoSel.value) }));
+  /** Mostra no seletor o intervalo que vale no servidor. */
+  function syncAuto(v) {
+    if (!AUTO_CHOICES.includes(v.autoDrawSec) && !autoSel.querySelector(`option[value="${v.autoDrawSec}"]`)) {
+      autoSel.append(h('option', { value: v.autoDrawSec }, `A cada ${v.autoDrawSec} s`));
+    }
+    autoSel.value = String(v.autoDrawSec);
+  }
+  autoSel.addEventListener('change', async () => {
+    const ok = await send('setAuto', { seconds: Number(autoSel.value) });
+    // Falhou: volta ao valor do servidor mesmo com o foco ainda no seletor.
+    if (ok === null && view) syncAuto(view);
+  });
+  // Atualizações recebidas com o seletor em foco ficam pendentes; aplica ao sair dele.
+  autoSel.addEventListener('blur', () => {
+    if (view) syncAuto(view);
+  });
   newRoundBtn.addEventListener('click', () => {
     const submitBtn = h('button.primary.block.big', { type: 'submit' }, 'Começar nova rodada');
     const sel = h('select', { name: 'pattern' }, view.patterns.map((p) => h('option', { value: p.value, selected: p.value === view.pattern }, p.label)));
@@ -195,10 +210,7 @@ function mountHost(root, api) {
     const exhausted = v.drawn.length >= v.total;
     drawBtn.disabled = finished || exhausted;
     drawBtn.textContent = finished ? '🏆 Rodada encerrada' : exhausted ? 'Todos os números sorteados' : '🎱 Sortear número';
-    if (document.activeElement !== autoSel) {
-      if (!AUTO_CHOICES.includes(v.autoDrawSec)) autoSel.append(h('option', { value: v.autoDrawSec }, `A cada ${v.autoDrawSec} s`));
-      autoSel.value = String(v.autoDrawSec);
-    }
+    if (document.activeElement !== autoSel) syncAuto(v);
     autoSel.disabled = finished || exhausted;
     fill(patternInfo, patternPreview(v), h('div', null, h('div.muted.small', null, 'Padrão'), h('strong', null, v.patternLabel)));
 

@@ -146,6 +146,8 @@ export function createLocalTransport(api) {
  * @param {boolean} [opts.trustLoopback=false]  tratar 127.0.0.1 como host (desligado: outros apps do aparelho)
  * @param {(addresses:string[], port:number) => void} [opts.onAddressesChange]
  * @param {(msg:string) => void} [opts.log]
+ * @param {() => void} [opts.onCloseRequested]  "Fechar sala" tocado na notificação do Android. Sem ele,
+ *        a sala é fechada aqui (stop()); o painel recebe {type:'closed'} pelo transporte local.
  * @returns {Promise<{api, transport, port:number, addresses:string[], hostKey:string,
  *                    refreshAddresses:() => Promise<string[]>, stop:() => Promise<void>}>}
  */
@@ -342,6 +344,19 @@ export async function startNativeHost(opts = {}) {
   try {
     await addListener('request', onRequest);
     await addListener('streamClosed', (d) => d && finish(d.id, false));
+    // Notificação "Sala aberta" → "Fechar sala" (o app pode estar em segundo plano).
+    await addListener('closeRequested', () => {
+      if (stopped) return;
+      if (opts.onCloseRequested) {
+        try {
+          opts.onCloseRequested();
+          return;
+        } catch (err) {
+          log(`erro ao fechar a sala: ${err && err.message}`);
+        }
+      }
+      stop().catch(() => {});
+    });
     const res = await server.start({ port: wantedPort, serviceName: api.hub.roomName });
     state.port = Number(res && res.port) || wantedPort;
     state.addresses = ((res && res.addresses) || []).map(cleanAddress).filter(Boolean);

@@ -22,6 +22,9 @@ Componentes de terceiros (mantêm suas próprias licenças):
 
 - qrcode-generator 2.0.4 — Copyright (c) 2009 Kazuhiko Arase — Licença MIT
   (public/core/vendor/qrcode.mjs). "QR Code" é marca registrada da DENSO WAVE INCORPORATED.
+- jsQR 1.4.0 — Copyright (c) 2017 Cosmo Wolfe e colaboradores — Apache License 2.0
+  (public/js/vendor/jsqr.mjs: pacote UMD original envolvido como módulo ES, sem alterar o código;
+  texto da licença em public/js/vendor/jsqr.LICENSE.txt).
 - Capacitor e @capacitor/app — Copyright (c) Ionic — Licença MIT (ferramentas de build e
   runtime do app Android; código do template em android/).
 - Gradle Wrapper — Apache License 2.0 (android/gradle/wrapper/).

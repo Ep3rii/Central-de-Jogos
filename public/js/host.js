@@ -13,17 +13,23 @@ const IP_STORE = 'cj.manualIp';
 
 const params = new URLSearchParams(location.search);
 let key = params.get('key') || sessionStorage.getItem(KEY_STORE) || '';
-if (params.has('key')) {
-  // Tira a chave da barra de endereço (mantém os demais parâmetros, ex.: ?game=).
-  const rest = new URLSearchParams(params);
-  rest.delete('key');
-  const qs = rest.toString();
-  history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : ''));
-}
 
 /** ?game=<id>: abre a configuração desse jogo assim que o painel carregar (uma vez). */
 const wantedGame = params.get('game');
 let autoSetupPending = Boolean(wantedGame);
+
+/** ?room=<nome>: nome da sala escolhido na central (app Android). */
+const wantedRoomName = (params.get('room') || '').trim();
+
+if (params.has('key') || params.has('game')) {
+  // Tira a chave da barra de endereço e o ?game= (recarregar não reabre a configuração do jogo).
+  // Os demais parâmetros (ex.: ?room=) continuam.
+  const rest = new URLSearchParams(params);
+  rest.delete('key');
+  rest.delete('game');
+  const qs = rest.toString();
+  history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : ''));
+}
 
 /** No app Android o próprio aparelho é o servidor da sala. */
 const NATIVE = isNative();
@@ -494,7 +500,9 @@ async function bootNative() {
   fill(app, h('p.empty', null, 'Criando a sala…'));
   try {
     nativeHost = await startNativeHost({
-      roomName: defaultRoomName(),
+      roomName: wantedRoomName || defaultRoomName(),
+      // "Fechar sala" na notificação do Android: fecha como o botão do painel, sem perguntar.
+      onCloseRequested: () => closeRoom(false),
       onAddressesChange: () => {
         if (!info) return;
         getInfo()
@@ -505,6 +513,12 @@ async function bootNative() {
           .catch(() => {});
       },
     });
+    // O host vê o nome com que a sala aparece para os jogadores ("Sala de Ana").
+    const sub = document.querySelector('.topbar .sub');
+    if (sub) {
+      sub.textContent = `· ${nativeHost.api.hub.roomName}`;
+      sub.title = nativeHost.api.hub.roomName;
+    }
   } catch (err) {
     fill(
       app,

@@ -90,3 +90,24 @@ export function defaultRoomName() {
   const name = savedName();
   return name ? `Sala de ${name}` : 'Central de Jogos';
 }
+
+/**
+ * Nome da sala sem repetir os das salas já encontradas na rede: "Sala de Ana", "Sala de Ana (2)"…
+ * A comparação ignora maiúsculas/minúsculas e espaços nas pontas.
+ * @param {string} base
+ * @param {Iterable<string>} existing
+ */
+export function uniqueRoomName(base, existing, max = 40) {
+  // Mesma normalização do hub (espaços colapsados), para não gerar nomes "diferentes" que viram iguais.
+  const norm = (n) => String(n).replace(/\s+/g, ' ').trim().toLowerCase();
+  const clean = String(base).replace(/\s+/g, ' ').trim();
+  const taken = new Set();
+  for (const n of existing) if (n) taken.add(norm(n));
+  const fit = (text, suffix = '') => Array.from(text).slice(0, max - Array.from(suffix).length).join('').trim() + suffix;
+  const first = fit(clean);
+  if (!taken.has(norm(first))) return first;
+  for (let i = 2; ; i++) {
+    const candidate = fit(clean, ` (${i})`); // o sufixo sempre cabe no limite do nome
+    if (!taken.has(norm(candidate))) return candidate;
+  }
+}

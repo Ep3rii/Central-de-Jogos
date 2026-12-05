@@ -25,6 +25,14 @@
 
         </activity>
 
+        <!-- Mantém a sala viva com o app em segundo plano (notificação "Sala aberta"). O tipo
+             connectedDevice cobre o servidor de rede local que atende os celulares dos jogadores;
+             a permissão pré-requisito é CHANGE_WIFI_MULTICAST_STATE (declarada abaixo). -->
+        <service
+            android:name=".HostService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -43,6 +51,13 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Sala em segundo plano: serviço em primeiro plano + notificação (pedida em execução no Android 13+). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Leitor de QR code da central (getUserMedia na WebView; o Capacitor pede a permissão em execução). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Android 17+: acesso à rede local (salas na mesma Wi-Fi) é permissão de execução. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 </manifest>

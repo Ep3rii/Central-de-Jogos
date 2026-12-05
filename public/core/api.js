@@ -15,7 +15,7 @@ import { GameError } from './errors.js';
 import defaultGames from './games/index.js';
 import qrcode from './vendor/qrcode.mjs';
 
-export const VERSION = '2.0.1';
+export const VERSION = '2.0.2';
 export const MAX_BODY = 16 * 1024;
 export const HEARTBEAT_MS = 15000;
 /** Sem sinal (ping/ação) do jogador por este tempo => conexão considerada morta. */

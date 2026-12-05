@@ -1,5 +1,7 @@
 # 🎮 Central de Jogos
 
+[![CI](https://github.com/Ep3rii/Central-de-Jogos/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/Central-de-Jogos/actions/workflows/ci.yml)
+
 Jogos em grupo **pelo celular, na rede local, sem internet**. É um **app Android**: na central você
 escolhe o jogo e toca em **Criar sala** — o próprio celular vira o host. Os outros entram pelo app
 (a sala aparece sozinha na lista) ou pelo navegador, lendo o QR code.
@@ -28,9 +30,11 @@ Primeiro jogo disponível: **🎱 Bingo** (75 bolas).
 2. Abra o app e, no Android 17+, permita **Dispositivos próximos / rede local** — sem isso as salas
    não são encontradas.
 3. **Host**: informe seu nome → no jogo, toque em **➕ Criar sala**. O painel mostra o QR code e o
-   endereço. Mantenha o painel aberto (a tela fica acesa sozinha). **Fechar sala** encerra tudo.
+   endereço. A sala continua aberta mesmo com o app em segundo plano (notificação "Sala aberta",
+   com o botão **Fechar sala**). **Fechar sala** no painel ou na notificação encerra tudo.
 4. **Jogador com o app**: abra a central → **📡 Salas na rede** → toque na sala. Se ela não
-   aparecer, digite o endereço mostrado pelo host (ex.: `192.168.0.10:8080`).
+   aparecer, toque em **📷 Ler QR code** e aponte para o QR do host, ou digite o endereço mostrado
+   pelo host (ex.: `192.168.0.10:8080`).
 5. **Jogador sem o app**: leia o QR code do painel com a câmera e jogue pelo navegador.
 
 Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectarem a ele.
@@ -51,7 +55,7 @@ Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectare
 | A sala não aparece na lista | Mesma Wi‑Fi? Redes de visitantes bloqueiam a busca: digite o endereço ou use o hotspot do host. |
 | Nada carrega no app (Android 17+) | Configurações › Apps › Central de Jogos › Permissões › permita **Dispositivos próximos**. |
 | Celular não abre o endereço | Confirme a mesma rede. Algumas redes isolam aparelhos: use o hotspot do host. |
-| Sala caiu | O host saiu do painel ou o celular dele bloqueou por muito tempo; crie a sala de novo. |
+| Sala caiu com o app em segundo plano | Algumas marcas (ex.: Samsung) encerram apps para economizar bateria: em Configurações › Apps › Central de Jogos › Bateria, escolha "Sem restrições". |
 
 ## Gerar o APK
 
@@ -100,6 +104,11 @@ A constituição está em [`.specify/memory/constitution.md`](.specify/memory/co
 ```bash
 npm test     # núcleo, API e servidor (node --test)
 ```
+
+A CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda os testes e gera o APK de debug
+(artefato `central-de-jogos-debug-apk`) a cada push na `main`. Se o caminho do projeto tiver
+caracteres não-ASCII (ex.: `C:\Users\Usuário`), o Android Gradle Plugin exige
+`android.overridePathCheck=true` em `%USERPROFILE%\.gradle\gradle.properties` (fora do repositório).
 
 ```text
 public/            conteúdo do app (Capacitor webDir)

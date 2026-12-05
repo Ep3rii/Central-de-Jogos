@@ -54,6 +54,18 @@ export function lanAddresses() {
   return out.sort((a, b) => score(a) - score(b)).map((a) => a.address);
 }
 
+/**
+ * Segmentos que o Windows interpretaria como outro arquivo: fluxo alternativo
+ * do NTFS (`index.html::$DATA`, qualquer `:`) ou ponto/espaço no fim
+ * (`index.html.` abre `index.html`). Nenhum arquivo de public/ tem esses nomes,
+ * então são recusados em qualquer sistema, para o comportamento ser igual.
+ */
+function hasAmbiguousSegment(decoded) {
+  return decoded
+    .split(/[\\/]+/)
+    .some((seg) => seg.includes(':') || (seg !== '.' && seg !== '..' && /[. ]$/.test(seg)));
+}
+
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
@@ -109,7 +121,7 @@ export function createApp(opts = {}) {
       return sendJson(res, 400, { ok: false, error: 'Caminho inválido.' });
     }
     const file = path.normalize(path.join(PUBLIC_DIR, decoded));
-    if (!file.startsWith(PUBLIC_DIR + path.sep) || decoded.includes('\0')) {
+    if (!file.startsWith(PUBLIC_DIR + path.sep) || decoded.includes('\0') || hasAmbiguousSegment(decoded)) {
       return sendJson(res, 404, { ok: false, error: 'Não encontrado.' });
     }
     fs.stat(file, (err, st) => {

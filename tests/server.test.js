@@ -213,6 +213,43 @@ test('arquivos estáticos e proteção contra path traversal', async (t) => {
   assert.equal(badJson.status, 400);
 });
 
+/** GET com o caminho cru (sem a normalização de URL do fetch). */
+function rawGet(port, rawPath) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: rawPath, method: 'GET' }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('fluxo alternativo do NTFS e ponto/espaço no fim dão 404 (B7)', async (t) => {
+  const { app, port } = await start();
+  t.after(() => app.close());
+  assert.equal(await rawGet(port, '/index.html'), 200);
+  assert.equal(await rawGet(port, '/games/bingo/client.js'), 200);
+  const bad = [
+    '/index.html::$DATA',
+    '/index.html%3A%3A%24DATA',
+    '/index.html:stream',
+    '/games/bingo/client.js::$DATA',
+    '/games::$INDEX_ALLOCATION/bingo/client.js',
+    '/index.html.',
+    '/index.html%2E',
+    '/index.html%20',
+    '/index.html.%20.',
+    '/games./bingo/client.js',
+    '/games%20/bingo/client.js',
+    '/C:/Windows/win.ini',
+    '/c%3A%5CWindows%5Cwin.ini',
+  ];
+  for (const p of bad) {
+    assert.equal(await rawGet(port, p), 404, p);
+  }
+});
+
 test('loopback é host quando trustLoopback está ligado (padrão)', async (t) => {
   const app = createApp({ hostKey: KEY });
   const port = await app.listen(0, '127.0.0.1');

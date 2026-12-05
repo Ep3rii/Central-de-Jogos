@@ -168,6 +168,24 @@
   font-size: clamp(0.5rem, 2.3vw, 0.8rem);
 }
 
+/* Telas estreitas (ex.: 320 px): cada letra ocupa duas linhas de 8 números, com células maiores. */
+@media (max-width: 599px) {
+  .board:not(.mini) {
+    grid-template-columns: 24px repeat(8, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .board:not(.mini) .board-letter {
+    grid-column: 1;
+    grid-row: span 2;
+  }
+
+  .board:not(.mini) .board-cell {
+    border-radius: 6px;
+    font-size: clamp(0.75rem, 3.6vw, 1rem);
+  }
+}
+
 @keyframes pulse {
   50% { transform: scale(1.15); }
 }

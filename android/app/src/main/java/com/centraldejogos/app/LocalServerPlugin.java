@@ -10,6 +10,8 @@ import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.webkit.WebView;
 import android.view.WindowManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.JSArray;
@@ -82,6 +84,16 @@ public class LocalServerPlugin extends Plugin {
     private final AtomicLong idCounter = new AtomicLong();
 
     private WifiManager.WifiLock wifiLock;
+    private PowerManager.WakeLock wakeLock;
+
+    /** True while a room server is open (read by MainActivity to keep the WebView running). */
+    private static volatile boolean hosting = false;
+    private static final int REQUEST_NOTIFICATIONS = 4202;
+    private static final String NOTIFICATIONS_PERMISSION = "android.permission.POST_NOTIFICATIONS";
+    private static boolean notificationsAsked = false;
+    /** How long JS gets to close the room after "closeRequested" before the server is stopped natively. */
+    private static final long CLOSE_FALLBACK_MS = 5_000;
+    private final HostService.CloseListener closeListener = this::onCloseRequested;
 
     // ---------------------------------------------------------------- NSD state
 
@@ -98,6 +110,11 @@ public class LocalServerPlugin extends Plugin {
     @Override
     public void load() {
         nsdManager = (NsdManager) getContext().getApplicationContext().getSystemService(Context.NSD_SERVICE);
+        HostService.setCloseListener(closeListener);
+    }
+
+    static boolean isHosting() {
+        return hosting;
     }
 
     // =================================================================== navigation
@@ -151,7 +168,8 @@ public class LocalServerPlugin extends Plugin {
             return;
         }
 
-        stopServerInternal();
+        // Restart keeps the foreground service (and its notification) instead of stopping it.
+        stopServerInternal(false);
 
         ServerSocket ss = null;
         IOException lastError = null;
@@ -174,6 +192,7 @@ public class LocalServerPlugin extends Plugin {
             }
         }
         if (ss == null) {
+            stopHostingExtras();
             call.reject("Não foi possível abrir o servidor (portas " + basePort + "–" + (basePort + 9) + " ocupadas).", lastError);
             return;
         }
@@ -220,8 +239,10 @@ public class LocalServerPlugin extends Plugin {
         }
 
         acquireWifiLock();
+        acquireWakeLock();
         setKeepScreenOn(true);
         registerService(serviceName, port);
+        startHostingExtras(serviceName);
 
         JSObject ret = new JSObject();
         ret.put("port", port);
@@ -421,9 +442,81 @@ public class LocalServerPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        HostService.clearCloseListener(closeListener);
         stopServerInternal();
         stopDiscoveryInternal();
         super.handleOnDestroy();
+    }
+
+    // =================================================================== background hosting
+
+    /**
+     * Keeps the room alive with the app in the background: foreground service + notification,
+     * notification permission (Android 13+, asked once; the service works without it) and a WebView
+     * renderer priority that is not waived when the WebView is hidden.
+     */
+    private void startHostingExtras(String serviceName) {
+        hosting = true;
+        HostService.start(getContext(), serviceName);
+        setRendererKeepAlive(true);
+        requestNotificationsIfNeeded();
+        Activity activity = getActivity();
+        if (activity instanceof MainActivity) ((MainActivity) activity).onHostingStarted();
+    }
+
+    private void stopHostingExtras() {
+        boolean was = hosting;
+        hosting = false;
+        HostService.stop(getContext());
+        setRendererKeepAlive(false);
+        Activity activity = getActivity();
+        if (was && activity instanceof MainActivity) ((MainActivity) activity).onHostingStopped();
+    }
+
+    private void requestNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT < 33 || notificationsAsked) return;
+        Activity activity = getActivity();
+        if (activity == null) return;
+        if (androidx.core.content.ContextCompat.checkSelfPermission(activity, NOTIFICATIONS_PERMISSION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        notificationsAsked = true;
+        activity.runOnUiThread(() ->
+            androidx.core.app.ActivityCompat.requestPermissions(activity, new String[] { NOTIFICATIONS_PERMISSION }, REQUEST_NOTIFICATIONS)
+        );
+    }
+
+    static boolean isNotificationsRequest(int requestCode) {
+        return requestCode == REQUEST_NOTIFICATIONS;
+    }
+
+    /** Default WebView policy waives the renderer's priority while hidden; keep it important while hosting. */
+    private void setRendererKeepAlive(boolean keep) {
+        if (getBridge() == null) return;
+        final WebView wv = getBridge().getWebView();
+        if (wv == null) return;
+        mainHandler.post(() -> {
+            try {
+                wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !keep);
+            } catch (RuntimeException ignored) {}
+        });
+    }
+
+    /** "Fechar sala" in the notification (main thread). */
+    private void onCloseRequested() {
+        final ServerSocket current = serverSocket;
+        if (current == null) {
+            stopHostingExtras();
+            return;
+        }
+        if (hasListeners("closeRequested")) {
+            // JS closes the room (warns the players) and then calls stop().
+            notifyListeners("closeRequested", new JSObject());
+            mainHandler.postDelayed(() -> {
+                if (serverSocket == current) new Thread(this::stopServerInternal, "LocalServer-stop").start();
+            }, CLOSE_FALLBACK_MS);
+        } else {
+            new Thread(this::stopServerInternal, "LocalServer-stop").start();
+        }
     }
 
     // =================================================================== HTTP server
@@ -1009,6 +1102,10 @@ public class LocalServerPlugin extends Plugin {
     // ---------------------------------------------------------------- stop
 
     private void stopServerInternal() {
+        stopServerInternal(true);
+    }
+
+    private void stopServerInternal(boolean stopExtras) {
         ServerSocket ss;
         ThreadPoolExecutor p;
         synchronized (serverLock) {
@@ -1038,16 +1135,35 @@ public class LocalServerPlugin extends Plugin {
         if (p != null) p.shutdownNow();
         unregisterService();
         releaseWifiLock();
+        releaseWakeLock();
         setKeepScreenOn(false);
+        if (stopExtras) stopHostingExtras();
     }
 
     // =================================================================== NSD
+
+    /** Rótulo DNS-SD tem no máximo 63 bytes UTF-8: corta sem partir caracteres (ex.: emojis). */
+    static String nsdSafeName(String name) {
+        final int max = 63;
+        StringBuilder out = new StringBuilder();
+        int bytes = 0;
+        for (int i = 0; i < name.length(); ) {
+            int cp = name.codePointAt(i);
+            int len = new String(Character.toChars(cp)).getBytes(StandardCharsets.UTF_8).length;
+            if (bytes + len > max) break;
+            out.appendCodePoint(cp);
+            bytes += len;
+            i += Character.charCount(cp);
+        }
+        String r = out.toString().trim();
+        return r.isEmpty() ? "Central de Jogos" : r;
+    }
 
     private void registerService(String serviceName, int port) {
         if (nsdManager == null) return;
         unregisterService();
         NsdServiceInfo info = new NsdServiceInfo();
-        info.setServiceName(serviceName);
+        info.setServiceName(nsdSafeName(serviceName));
         info.setServiceType(SERVICE_TYPE);
         info.setPort(port);
         NsdManager.RegistrationListener listener = new NsdManager.RegistrationListener() {
@@ -1205,6 +1321,26 @@ public class LocalServerPlugin extends Plugin {
     private synchronized void releaseWifiLock() {
         try {
             if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        } catch (RuntimeException ignored) {}
+    }
+
+    private synchronized void acquireWakeLock() {
+        try {
+            if (wakeLock == null) {
+                PowerManager pm = (PowerManager) getContext().getApplicationContext().getSystemService(Context.POWER_SERVICE);
+                if (pm == null) return;
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CentralDeJogos:host");
+                wakeLock.setReferenceCounted(false);
+            }
+            if (!wakeLock.isHeld()) wakeLock.acquire();
+        } catch (RuntimeException e) {
+            Logger.warn(TAG, "WakeLock indisponível: " + e.getMessage());
+        }
+    }
+
+    private synchronized void releaseWakeLock() {
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         } catch (RuntimeException ignored) {}
     }
 

@@ -37,3 +37,10 @@
 - [x] T016 Build `assembleDebug` e E2E no emulador (host no app, jogadores navegador)
 - [x] T017 Revisão multi-lente e correções
 - [x] T018 README: instalar APK, gerar build, usar o app
+
+## Phase 7: Sala em segundo plano (PENDENCIAS P3) e contrato (B8)
+
+- [x] T019 `HostService.java`: serviço em primeiro plano `connectedDevice` + notificação "Sala aberta: <nome>" (tocar reabre o app; ação "Fechar sala" → evento `closeRequested`); `POST_NOTIFICATIONS` em execução no Android 13+; WakeLock parcial; prioridade do renderizador mantida; `MainActivity` mantém a WebView "visível" com a sala aberta em segundo plano
+- [x] T020 `native-host.js`: ouvir `closeRequested` (`opts.onCloseRequested` ou `stop()`)
+- [x] T021 `contracts/native-bridge.md`: 503 sem ouvinte, tipo NSD sem ponto, `/central`, 405/408/411/431, `needsLocalNetwork`, `discoveryFailed`, serviço em primeiro plano e `closeRequested`
+- [x] T022 E2E no emulador (API 37): Bingo com sorteio a cada 3 s continua chegando ao jogador com o app em segundo plano; "Fechar sala" na notificação encerra a sala

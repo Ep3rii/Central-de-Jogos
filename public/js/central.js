@@ -1,7 +1,8 @@
 // Central (tela inicial do app): nome, catálogo de jogos, salas na rede e entrada por endereço.
 import { h, fill } from './ui.js';
 import { catalog } from '../core/games/index.js';
-import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName } from './platform.js';
+import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName, uniqueRoomName } from './platform.js';
+import { scannerSupported, openScanner, scannerOpen, closeScanner } from './qr-scanner.js';
 import { parseAddress, playerUrl } from './address.js';
 
 const NATIVE = isNative();
@@ -21,7 +22,12 @@ const nameInput = h('input', {
   placeholder: 'Como quer ser chamado?',
   value: savedName(),
 });
+const nameError = h('p.form-error', { id: 'my-name-error', role: 'alert' });
 nameInput.addEventListener('input', () => {
+  if (nameInput.value.trim()) {
+    nameError.textContent = '';
+    nameInput.removeAttribute('aria-invalid');
+  }
   try {
     localStorage.setItem(NAME_KEY, nameInput.value.trim());
   } catch {
@@ -38,6 +44,7 @@ const namePanel = h(
   null,
   h('label.field', { for: 'my-name' }, h('span', null, '🙂 Seu nome')),
   nameInput,
+  nameError,
   h('p.muted.small', { style: { margin: '8px 0 0' } }, 'Usado como apelido nas salas e no nome da sua sala.')
 );
 
@@ -49,16 +56,36 @@ function playersText(g) {
   return `👥 ${g.minPlayers || 1}–${g.maxPlayers} jogadores`;
 }
 
+/** Nomes das salas já vistas na rede (o anunciado e o informado por /api/room). */
+function knownRoomNames() {
+  const names = [];
+  for (const r of rooms.values()) {
+    names.push(r.name);
+    if (r.info && r.info.roomName) names.push(r.info.roomName);
+  }
+  return names;
+}
+
 function createRoom(game) {
   const name = currentName();
+  if (!name) {
+    // A sala leva o nome de quem a cria ("Sala de Ana"): sem nome, todas seriam iguais na lista.
+    nameError.textContent = 'Digite seu nome para criar uma sala.';
+    nameInput.setAttribute('aria-invalid', 'true');
+    nameInput.setAttribute('aria-describedby', nameError.id);
+    namePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    nameInput.focus({ preventScroll: true });
+    return;
+  }
   try {
-    if (name) localStorage.setItem(NAME_KEY, name);
+    localStorage.setItem(NAME_KEY, name);
   } catch {
     /* ignorado */
   }
-  const qs = `?game=${encodeURIComponent(game.id)}`;
+  const qs = new URLSearchParams({ game: game.id });
+  if (NATIVE) qs.set('room', uniqueRoomName(`Sala de ${name}`, knownRoomNames()));
   // replace: o "voltar" a partir do painel nunca reabre uma página que cria sala.
-  location.replace(NATIVE ? `/host.html${qs}` : `/host${qs}`);
+  location.replace(NATIVE ? `/host.html?${qs}` : `/host?${qs}`);
 }
 
 function joinGame() {
@@ -342,8 +369,7 @@ const addressForm = h(
         addressInput.focus();
         return;
       }
-      // No app só endereços IP abrem dentro da WebView (nomes abririam o navegador externo).
-      if (NATIVE && !/^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.host)) {
+      if (!usableInApp(parsed)) {
         addressError.textContent = 'No app, use o endereço IP mostrado pelo host (ex.: 192.168.0.10:8080).';
         addressInput.focus();
         return;
@@ -359,6 +385,41 @@ const addressForm = h(
 addressInput.addEventListener('input', () => {
   addressError.textContent = '';
 });
+
+/** No app só endereços IP abrem dentro da WebView (nomes abririam o navegador externo). */
+function usableInApp(parsed) {
+  return !NATIVE || /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.host);
+}
+
+// ---------- QR code ----------
+
+/** Lê o QR do convite do host e segue o mesmo caminho do endereço digitado. */
+function scanRoomQr() {
+  addressError.textContent = '';
+  openScanner({
+    accept: (text) => {
+      const parsed = parseAddress(text);
+      if (!parsed || !/^https?:\/\//i.test(String(text).trim())) return false;
+      if (!usableInApp(parsed)) {
+        // QR de um host anunciado por nome (ex.: host Node): explica em vez de dizer que não é uma sala.
+        addressInput.value = `${parsed.host}:${parsed.port}`;
+        addressError.textContent = 'No app, use o endereço IP mostrado pelo host (ex.: 192.168.0.10:8080).';
+        return true;
+      }
+      addressInput.value = `${parsed.host}:${parsed.port}`;
+      // Depois de fechar o leitor: confere /api/room antes de entrar.
+      setTimeout(() => probeAndEnter(parsed.base, addressSubmit), 0);
+      return true;
+    },
+    onClose: () => {
+      if (!addressInput.value) qrButton.focus({ preventScroll: true });
+    },
+  });
+}
+
+const qrButton = scannerSupported()
+  ? h('button.block', { type: 'button', id: 'scan-qr', onclick: scanRoomQr }, '📷 Ler QR code')
+  : null;
 
 const roomsPanel = h(
   'section.panel',
@@ -376,6 +437,7 @@ const roomsPanel = h(
         null,
         'A busca automática de salas funciona no app Android. No navegador, leia o QR code mostrado pelo host ou digite o endereço abaixo.'
       ),
+  qrButton ? h('div', { style: { marginTop: '16px' } }, qrButton) : null,
   h('div', { style: { marginTop: '16px' } }, addressForm)
 );
 
@@ -414,6 +476,10 @@ if (server) {
   if (appPlugin) {
     listenerHandles.push(
       listen(appPlugin, 'backButton', () => {
+        if (scannerOpen()) {
+          closeScanner();
+          return;
+        }
         if (appPlugin.minimizeApp) appPlugin.minimizeApp();
         else appPlugin.exitApp();
       })
