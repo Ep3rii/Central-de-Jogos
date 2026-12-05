@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.0.3
+**Última atualização:** 2026-12-05 — versão 2.0.4
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -53,6 +53,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Versão 2.0.4 (endurecimento de segurança P11/P12) e pré-lançamento `v2.0.4-teste` no GitHub.
 - 2026-12-05 — Segurança: `tar` 8 via `overrides` (0 vulnerabilidades no `npm audit`), `FileProvider` restrito e `allowMixedContent` removido; README: build exige Node ≥ 24 — resolve P11, P12.
 - 2026-12-05 — Versão 2.0.3: "voltar" pergunta antes de sair da sala; tela de permissão da câmera neutra; sala fechada/expulsão levam à central com aviso; expulsar jogadores durante o jogo; P14 e P15 validados em aparelhos reais — resolve P14, P15, B11–B14.
 - 2026-12-05 — Pré-lançamento `v2.0.2-teste` publicado com o APK 2.0.2 (SHA-256 conferido) para validar P14 e P15 nos aparelhos.
