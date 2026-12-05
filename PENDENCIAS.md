@@ -12,7 +12,6 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | # | Prioridade | Item | Onde |
 | --- | --- | --- | --- |
-| P1 | 🔴 | Validar em **aparelhos reais**: descoberta NSD entre 2+ celulares, jogadores conectando ao host pelo Wi‑Fi/hotspot, e se o Android 17 exige `ACCESS_LOCAL_NETWORK` também para **conexões de entrada**. Só foi testado no emulador (conexões via `adb forward`). | `LocalServerPlugin.java`, `central.js` |
 | P2 | 🔴 | **Build de release assinado** (keystore fora do repositório, senhas em variáveis de ambiente) e preparação para a Play Store (política de privacidade, ícones, capturas). Hoje só existe APK de debug. | `android/app/build.gradle` |
 | P3 | 🟠 | Manter a sala viva com o app em **segundo plano** (serviço em primeiro plano + notificação). Hoje o host precisa ficar com o painel aberto; o Android pode suspender a WebView. | Android |
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
@@ -24,6 +23,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P10 | 🟢 | Pipeline de CI (GitHub Actions): `npm test` + `assembleDebug` a cada push. | `.github/workflows/` |
 | P11 | 🟢 | Endurecimento antes da Play Store: restringir/remover o `FileProvider` (`res/xml/file_paths.xml` expõe `external-path .`) e testar a remoção de `allowMixedContent` no `capacitor.config.json`. | Android |
 | P12 | 🟠 | **Alertas do Dependabot** (10, sendo 9 altos) no pacote `tar`, dependência de desenvolvimento do `@capacitor/cli`. Não vai no APK nem no host Node, mas afeta quem roda `npm install`/build. Atualizar o Capacitor CLI ou aplicar `overrides` no `package.json` e conferir que o build continua passando. | `package.json`, `package-lock.json` |
+| P13 | 🟠 | **Responsividade em telas diferentes precisa ser lapidada** (relato do teste real). Revisar central, painel do host, tela do jogador e cartelas em celular compacto (Galaxy S10e, ~360 dp), celular atual (Galaxy S25, ~384 dp) e tablet (Galaxy Tab S10 FE, retrato e paisagem). | `public/css/app.css`, `public/games/bingo/style.css` |
 
 ## Bugs conhecidos (a corrigir)
 
@@ -42,6 +42,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-05 | **P1 — validação em aparelhos reais:** partida completa funcionou em Galaxy Tab S10 FE, Galaxy S25 e Galaxy S10e (descoberta de salas, conexão ao host e Bingo). Pendente apenas o ajuste de responsividade (P13). |
 | 2026-12-05 | Revisão 002: "voltar" recriava a sala; "voltar" na central não fazia nada; salas fantasmas na lista; endereço digitado sem verificação; falha de descoberta silenciosa; 503 do servidor saturado travava o `accept`; contraste e áreas seguras. |
 | 2026-12-05 | Android 17: permissão `ACCESS_LOCAL_NETWORK` pedida ao abrir; loopback não dá mais privilégio de host no app. |
 | 2026-12-05 | Revisão 001: CSRF/DNS rebinding no host Node, força bruta da chave de host, jogadores "fantasmas" conectados, listas exibindo `[object HTMLDivElement]`. |
@@ -49,6 +50,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Teste real em 3 aparelhos (Galaxy Tab S10 FE, S25, S10e): tudo funcionou; fork antigo `Central-de-Jogos-legado` apagado — resolve P1, cria P13 (responsividade).
 - 2026-12-05 — Pré-lançamento `v2.0.0-teste` publicado no GitHub com o APK de debug (SHA-256 conferido); registrados os alertas do Dependabot em `tar` — cria P12.
 - 2026-12-05 — App versão 2.0.0 (`versionName`); docs corrigidas para Android 8.0+ (minSdk 26); APK de teste publicado no release `v2.0.0-teste` — relacionado a P1/P2.
 - 2026-12-05 — Publicação inicial do repositório (v2.0.0): central + Bingo, app Android com host local, licença proprietária; auditoria de segurança pré-publicação (sem segredos nem dados pessoais), `allowBackup=false` — cria P1–P11, B1–B8.
