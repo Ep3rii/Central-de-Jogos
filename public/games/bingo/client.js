@@ -72,6 +72,19 @@ function celebrate(title, subtitle) {
   return el;
 }
 
+/** Seletor de padrão com a explicação da opção escolhida abaixo (rótulos curtos cabem em 320 px). */
+function patternField(sel, patterns) {
+  const hint = h('span.field-hint', { 'aria-live': 'polite' });
+  const sync = () => {
+    const p = patterns.find((x) => x.value === sel.value);
+    hint.textContent = p && p.description ? p.description : '';
+    hint.hidden = !hint.textContent;
+  };
+  sel.addEventListener('change', sync);
+  sync();
+  return h('label.field', null, h('span', null, 'Padrão de vitória'), sel, hint);
+}
+
 export function mount(root, api) {
   return api.role === 'host' ? mountHost(root, api) : mountPlayer(root, api);
 }
@@ -177,7 +190,7 @@ function mountHost(root, api) {
       'form.stack',
       null,
       h('p.muted', null, 'Todos recebem novas cartelas e o sorteio recomeça.'),
-      h('label.field', null, h('span', null, 'Padrão de vitória'), sel),
+      patternField(sel, view.patterns),
       submitBtn
     );
     const close = modal('Nova rodada', form);

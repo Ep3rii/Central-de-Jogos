@@ -292,17 +292,30 @@ function renderCatalog() {
   );
 }
 
+/** Seletor com rótulo e, se as opções tiverem `description`, a explicação da escolhida logo abaixo. */
+export function selectField(label, select, choices) {
+  const hint = h('span.field-hint', { 'aria-live': 'polite' });
+  const sync = () => {
+    const c = choices.find((x) => String(x.value) === select.value);
+    hint.textContent = c && c.description ? c.description : '';
+    hint.hidden = !hint.textContent;
+  };
+  select.addEventListener('change', sync);
+  sync();
+  return h('label.field', null, h('span', null, label), select, hint);
+}
+
 function optionField(spec) {
   if (spec.type === 'boolean') {
     return h('label.check', null, h('input', { type: 'checkbox', name: spec.key, checked: Boolean(spec.default) }), spec.label);
   }
   if (spec.type === 'select') {
-    return h(
-      'label.field',
-      null,
-      h('span', null, spec.label),
-      h('select', { name: spec.key }, spec.choices.map((c) => h('option', { value: c.value, selected: c.value === spec.default }, c.label)))
+    const select = h(
+      'select',
+      { name: spec.key },
+      spec.choices.map((c) => h('option', { value: c.value, selected: c.value === spec.default }, c.label))
     );
+    return selectField(spec.label, select, spec.choices);
   }
   return h(
     'label.field',
@@ -532,7 +545,7 @@ async function bootNative() {
     // O host vê o nome com que a sala aparece para os jogadores ("Sala de Ana").
     const sub = document.querySelector('.topbar .sub');
     if (sub) {
-      sub.textContent = `· ${nativeHost.api.hub.roomName}`;
+      sub.textContent = nativeHost.api.hub.roomName;
       sub.title = nativeHost.api.hub.roomName;
     }
   } catch (err) {

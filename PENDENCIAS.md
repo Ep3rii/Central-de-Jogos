@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.0.4
+**Última atualização:** 2026-12-05 — versão 2.0.5
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -16,7 +16,6 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
 | P7 | 🟢 | Permitir que o host **também jogue** no mesmo aparelho. | `host.js` |
 | P9 | 🟢 | Novos jogos no catálogo (seguir `specs/001-central-jogos-bingo/contracts/game-plugin.md`). | `public/core/games/` |
-| P13 | 🟠 | **Responsividade em telas diferentes precisa ser lapidada** (relato do teste real). Revisar central, painel do host, tela do jogador e cartelas em celular compacto (Galaxy S10e, ~360 dp), celular atual (Galaxy S25, ~384 dp) e tablet (Galaxy Tab S10 FE, retrato e paisagem). | `public/css/app.css`, `public/games/bingo/style.css` |
 
 ## Bugs conhecidos (a corrigir)
 
@@ -28,6 +27,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-05 | **P13 — responsividade (seletor com texto vazando)** (relato do teste): no Galaxy S10e (~360 dp) o seletor "Padrão de vitória" cortava "Linha (horizontal, vertical ou diago" junto à seta. Rótulos curtos no seletor ("Linha", "Quatro cantos"…) com a explicação abaixo; seletores com seta própria, reticências e espaço reservado; cabeçalho do host prioriza o nome da sala em telas estreitas. Conferido com capturas no emulador simulando S10e, S25 e Tab S10 FE (retrato e paisagem): todos os seletores cabem com folga. |
 | 2026-12-05 | **P12 — alertas do Dependabot no `tar`** (16 alertas, 15 altos): `overrides` força `tar ^8.0.2` (8.1.3) sob o `@capacitor/cli` 9.1.0, que ainda pede `^7.5.3`. O CLI só usa `tar.extract({file, cwd})` (`cap add` e migração iOS), API mantida no 8.x — extração do template Android testada; `npm audit`: 0 vulnerabilidades. Remover o override quando o Capacitor adotar o `tar` 8. |
 | 2026-12-05 | **P11 — endurecimento:** `FileProvider` restrito a `external-files-path Pictures/` (única pasta usada pelo Capacitor para fotos de `<input type=file capture>`; antes expunha todo o armazenamento externo e o cache); `android.allowMixedContent` removido (o app só usa `http://localhost` e endereços `http` da rede). |
 | 2026-12-05 | **B11 — "voltar" na tela do jogador saía direto, sem aviso** (relato do teste): o "voltar" (Android ou navegador) agora pergunta "Sair da sala?" e, confirmando, sai da sala de verdade (`leave`) e volta à central com o aviso "Você saiu da sala.". |
@@ -53,6 +53,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Versão 2.0.5: seletores sem texto vazando (rótulos curtos + explicação, seta própria, reticências), cabeçalho do host em telas estreitas; teste visual em 4 tamanhos de tela; pré-lançamento `v2.0.5-teste` — resolve P13.
 - 2026-12-05 — Versão 2.0.4 (endurecimento de segurança P11/P12) e pré-lançamento `v2.0.4-teste` no GitHub.
 - 2026-12-05 — Segurança: `tar` 8 via `overrides` (0 vulnerabilidades no `npm audit`), `FileProvider` restrito e `allowMixedContent` removido; README: build exige Node ≥ 24 — resolve P11, P12.
 - 2026-12-05 — Versão 2.0.3: "voltar" pergunta antes de sair da sala; tela de permissão da câmera neutra; sala fechada/expulsão levam à central com aviso; expulsar jogadores durante o jogo; P14 e P15 validados em aparelhos reais — resolve P14, P15, B11–B14.

@@ -15,11 +15,11 @@ const PATTERNS = (() => {
   const all = Array.from({ length: 25 }, (_, i) => i);
   const border = all.filter((i) => i < 5 || i >= 20 || i % 5 === 0 || i % 5 === 4);
   return {
-    linha: { label: 'Linha (horizontal, vertical ou diagonal)', short: 'Linha', sets: [...rows, ...cols, diag1, diag2] },
-    cantos: { label: 'Quatro cantos', short: 'Quatro cantos', sets: [[0, 4, 20, 24]] },
-    x: { label: 'Letra X (duas diagonais)', short: 'Letra X', sets: [[...new Set([...diag1, ...diag2])]] },
-    moldura: { label: 'Moldura (bordas)', short: 'Moldura', sets: [border] },
-    cheia: { label: 'Cartela cheia', short: 'Cartela cheia', sets: [all] },
+    linha: { label: 'Linha (horizontal, vertical ou diagonal)', short: 'Linha', desc: 'Uma linha completa: horizontal, vertical ou diagonal.', sets: [...rows, ...cols, diag1, diag2] },
+    cantos: { label: 'Quatro cantos', short: 'Quatro cantos', desc: 'As quatro casas dos cantos da cartela.', sets: [[0, 4, 20, 24]] },
+    x: { label: 'Letra X (duas diagonais)', short: 'Letra X', desc: 'As duas diagonais, formando um X.', sets: [[...new Set([...diag1, ...diag2])]] },
+    moldura: { label: 'Moldura (bordas)', short: 'Moldura', desc: 'Todas as casas da borda da cartela.', sets: [border] },
+    cheia: { label: 'Cartela cheia', short: 'Cartela cheia', desc: 'Todas as 25 casas da cartela.', sets: [all] },
   };
 })();
 
@@ -85,7 +85,8 @@ export const meta = {
       label: 'Padrão de vitória',
       type: 'select',
       default: 'linha',
-      choices: Object.entries(PATTERNS).map(([value, p]) => ({ value, label: p.label })),
+      // Rótulo curto no seletor (cabe em telas de 320 px); a explicação aparece abaixo dele.
+      choices: Object.entries(PATTERNS).map(([value, p]) => ({ value, label: p.short, description: p.desc })),
     },
     { key: 'cards', label: 'Cartelas por jogador', type: 'number', default: 1, min: 1, max: 4 },
     { key: 'autoMark', label: 'Marcar números automaticamente', type: 'boolean', default: false },
@@ -316,7 +317,7 @@ export function create(ctx, options) {
         current: state.drawn.length ? state.drawn[state.drawn.length - 1] : null,
         total: TOTAL,
         autoDrawSec: state.autoDrawSec,
-        patterns: Object.entries(PATTERNS).map(([value, p]) => ({ value, label: p.label })),
+        patterns: Object.entries(PATTERNS).map(([value, p]) => ({ value, label: p.short, description: p.desc })),
       };
       if (viewer.role === 'host') {
         const players = ctx.players().map((p) => {

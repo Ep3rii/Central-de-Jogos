@@ -899,3 +899,46 @@ button.chip {
   min-height: var(--tap);
   cursor: pointer;
 }
+
+/* ---------- seletores (P13): texto nunca vaza nem encosta na seta ---------- */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 44px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23a3a8d6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 14px 9px;
+}
+
+select:disabled {
+  opacity: 0.6;
+}
+
+.field-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Cabeçalho do painel do host em celulares estreitos: prioriza o nome da sala. */
+@media (max-width: 420px) {
+  .topbar .brand:has(.sub) > span:not(.sub) {
+    display: none;
+  }
+}
+
+/* Separador "·" entre a marca e o nome da sala, só quando a marca aparece. */
+.brand .sub.sep::before {
+  content: '· ';
+}
+
+@media (max-width: 420px) {
+  .brand .sub.sep::before {
+    content: none;
+  }
+}
