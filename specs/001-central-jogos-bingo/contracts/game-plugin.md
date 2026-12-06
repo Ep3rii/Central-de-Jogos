@@ -4,6 +4,8 @@ Um jogo é composto de dois módulos com o mesmo `id`:
 
 - **Regras**: `public/core/games/<id>.js` (ES module, roda no app e no Node), registrado em `public/core/games/index.js`.
 - **Cliente**: `public/games/<id>/client.js` (ES module) + opcional `public/games/<id>/style.css`.
+- **Arte (opcional, feature 004)**: `public/games/<id>/icon.svg`, quadrada, usada nos cartões da
+  central, do painel do host e das salas na rede. Sem ela, a central mostra `meta.icon` (emoji).
 
 ## Regras (núcleo)
 
@@ -74,3 +76,6 @@ export function mount(root, api) {
 | `api.speak(text)` | Fala o texto se a voz estiver ativada (host). |
 
 A central carrega `style.css` do jogo ao montar e o remove ao desmontar.
+
+O cliente pode usar `h`, `fill`, `modal`… de `/js/ui.js` e os ícones da marca de `/js/icons.js`
+(`icon(nome)`); as cores da marca estão nas variáveis CSS `--navy`, `--orange`, `--sun`, `--cream`.

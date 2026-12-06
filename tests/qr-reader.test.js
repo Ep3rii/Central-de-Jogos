@@ -67,7 +67,7 @@ test('nome da sala aceita "Sala de <apelido de 20>" com sufixo (até 40 caracter
   const long = `Sala de ${'A'.repeat(20)} (12)`;
   assert.equal(new Hub({ games: {}, roomName: long }).roomName, long);
   assert.equal(new Hub({ games: {}, roomName: 'x'.repeat(60) }).roomName.length, MAX_ROOM_NAME);
-  assert.equal(new Hub({ games: {}, roomName: '   ' }).roomName, 'Central de Jogos');
+  assert.equal(new Hub({ games: {}, roomName: '   ' }).roomName, 'JuntaAí');
 });
 
 test('uniqueRoomName normaliza espaços como o hub e respeita o limite de 40 com sufixo', () => {

@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.0.6
+**Última atualização:** 2026-12-05 — versão 2.1.0
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -15,6 +15,8 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P2 | 🔴 | **Build de release assinado** (keystore fora do repositório, senhas em variáveis de ambiente) e preparação para a Play Store (política de privacidade, ícones, capturas). Hoje só existe APK de debug. | `android/app/build.gradle` |
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
 | P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: especificação escrita, esclarecida, revisada e com `/speckit-clarify` concluído (`specs/003-jogos-classicos/spec.md`): Jogo da Velha, Forca, Quatro em Linha, Reversi, Damas, Batalha Naval, Resta Um, Sudoku, Dominó, Ludo e Xadrez, com mesas/espectadores, 3 modos de formar partidas, modos corrida/livre e computador em 3 níveis. Próximo passo: `/speckit-plan` da etapa 1 (base de partidas + Jogo da Velha + computador); cada jogo seguinte terá seu próprio ciclo. | `specs/003-jogos-classicos/` |
+
+| P16 | 🟠 | **Validar a identidade JuntaAí em aparelhos reais** (feature 004): ícone adaptativo nas máscaras do launcher, ícone temático (Android 13+), splash no Android 12+ (fundo marinho + ícone) e no 8–11 (PNG), fontes carregando no navegador dos jogadores e rodapé fixo da central em telas pequenas. Conferido só no navegador (320/360/800 px) e na conversão dos VectorDrawables. | `specs/004-identidade-juntaai/` |
 
 ## Bugs conhecidos (a corrigir)
 
@@ -53,6 +55,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Versão 2.1.0 (feature 004): o app passa a se chamar **JuntaAí** — mascote e ícone próprios (adaptativo, temático e PNGs), splash, paleta marinho/laranja/amarelo, fontes Fredoka e Nunito vendorizadas (OFL, registradas no `LICENSE`), ícones SVG no lugar de emojis, central com jogo selecionável e rodapé fixo "Criar sala" / "Entrar numa sala · N por perto", QR do host em cartão creme, Bingo nas cores da marca, `icon.svg` opcional por jogo no contrato de plugin e tipo `font/woff2` nos servidores Node e Android — abre P16.
 - 2026-12-05 — Spec 003: no Dominó (modo 100 pontos), cada peça vale a multiplicação das pontas, também no jogo trancado (decisão do dono do produto, com simulação de duração) — avança P9.
 - 2026-12-05 — Spec 003: `/speckit-clarify` com o dono do produto (plano em fatias; Damas oficial + caseira; Dominó com compra só com 2–3, partida por 6 rodadas ou 100 pontos; Forca em turnos ou livre; Ludo sai só com 6 e barreiras opcionais) — avança P9.
 - 2026-12-05 — Versão 2.0.6: o host também joga no mesmo aparelho (P7), com testes e validação no emulador; especificação da feature 003 (11 jogos clássicos) escrita, esclarecida com o dono do produto e revisada (26 melhorias) — resolve P7, avança P9.

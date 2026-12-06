@@ -1,5 +1,6 @@
 // Central (tela inicial do app): nome, catálogo de jogos, salas na rede e entrada por endereço.
 import { h, fill, toast } from './ui.js';
+import { icon, mascot, gameArt } from './icons.js';
 import { catalog } from '../core/games/index.js';
 import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName, uniqueRoomName } from './platform.js';
 import { scannerSupported, openScanner, scannerOpen, closeScanner } from './qr-scanner.js';
@@ -19,7 +20,7 @@ const nameInput = h('input', {
   maxlength: 20,
   autocomplete: 'nickname',
   enterkeyhint: 'done',
-  placeholder: 'Como quer ser chamado?',
+  placeholder: 'Como a galera te chama?',
   value: savedName(),
 });
 const nameError = h('p.form-error', { id: 'my-name-error', role: 'alert' });
@@ -40,20 +41,20 @@ nameInput.addEventListener('keydown', (e) => {
 const currentName = () => nameInput.value.trim();
 
 const namePanel = h(
-  'section.panel',
+  'div.name-field',
   null,
-  h('label.field', { for: 'my-name' }, h('span', null, '🙂 Seu nome')),
+  h('label.field', { for: 'my-name' }, h('span', null, icon('user'), 'Seu nome')),
   nameInput,
   nameError,
-  h('p.muted.small', { style: { margin: '8px 0 0' } }, 'Usado como apelido nas salas e no nome da sua sala.')
+  h('p.field-hint', null, 'Aparece para a galera e dá nome à sua sala.')
 );
 
 // ---------- catálogo ----------
 
 function playersText(g) {
   if (!g.minPlayers && !g.maxPlayers) return null;
-  if (g.maxPlayers && g.maxPlayers >= 100) return `👥 ${g.minPlayers || 1}+ jogadores`;
-  return `👥 ${g.minPlayers || 1}–${g.maxPlayers} jogadores`;
+  if (g.maxPlayers && g.maxPlayers >= 100) return `${g.minPlayers || 1}+ jogadores`;
+  return `${g.minPlayers || 1}–${g.maxPlayers} jogadores`;
 }
 
 /** Nomes das salas já vistas na rede (o anunciado e o informado por /api/room). */
@@ -99,40 +100,56 @@ function joinGame() {
 }
 
 const games = catalog();
+let selectedGame = games[0] || null;
+const gameButtons = new Map();
+const createLabel = h('span');
+const createBtn = h('button.primary.big.block', { type: 'button', id: 'create-room', onclick: () => selectedGame && createRoom(selectedGame) }, icon('plus'), createLabel);
+const joinCount = h('span.join-count');
+const joinBtn = h('button.block.join-btn', { type: 'button', onclick: () => joinGame(selectedGame) }, icon('enter'), h('span', null, 'Entrar numa sala'), joinCount);
+
+function selectGame(g) {
+  selectedGame = g;
+  for (const [id, btn] of gameButtons) btn.setAttribute('aria-pressed', String(id === g.id));
+  createLabel.textContent = games.length > 1 ? `Criar sala de ${g.name}` : 'Criar sala';
+  createBtn.disabled = false;
+}
+
 const catalogPanel = h(
-  'section.panel',
-  null,
-  h('h2', null, '🎮 Jogos'),
+  'section.section',
+  { 'aria-labelledby': 'jogos-title' },
+  h('h2', { id: 'jogos-title' }, icon('games'), 'Escolha o jogo'),
   h(
     'div.app-games',
-    null,
-    games.map((g) =>
-      h(
-        'article.app-game',
-        null,
-        h(
-          'div.app-game-head',
-          null,
-          h('span.icon', { 'aria-hidden': 'true' }, g.icon || '🎲'),
-          h('div', null, h('h3', null, g.name), playersText(g) ? h('span.muted.small', null, playersText(g)) : null)
-        ),
-        h('p.desc', null, g.description),
-        h(
-          'div.app-game-actions',
-          null,
-          h('button.primary', { type: 'button', onclick: () => createRoom(g) }, '➕ Criar sala'),
-          h('button', { type: 'button', onclick: () => joinGame(g) }, '🙋 Entrar')
-        )
-      )
-    ),
+    { role: 'group', 'aria-label': 'Jogos disponíveis' },
+    games.map((g) => {
+      const btn = h(
+        'button.app-game',
+        { type: 'button', 'aria-pressed': 'false', onclick: () => selectGame(g) },
+        h('span.app-game-check', { 'aria-hidden': 'true' }, icon('check')),
+        gameArt(g),
+        h('span.app-game-name', null, g.name),
+        playersText(g) ? h('span.app-game-meta', null, icon('users'), playersText(g)) : null,
+        h('span.app-game-desc', null, g.description)
+      );
+      gameButtons.set(g.id, btn);
+      return btn;
+    }),
     h(
       'div.app-game.soon',
       { 'aria-disabled': 'true' },
-      h('div.app-game-head', null, h('span.icon', { 'aria-hidden': 'true' }, '✨'), h('h3', null, 'Mais jogos em breve')),
-      h('p.desc', null, 'A central aceita novos jogos como plugins.')
+      h('span.game-art.soon-art', { 'aria-hidden': 'true' }, icon('sparkles')),
+      h('span.app-game-name', null, 'Mais jogos'),
+      h('span.app-game-desc', null, 'Em breve na central.')
     )
   )
 );
+
+const actionBar = h('div.action-bar', null, h('div.action-bar-inner', null, createBtn, joinBtn));
+if (selectedGame) selectGame(selectedGame);
+else {
+  createLabel.textContent = 'Criar sala';
+  createBtn.disabled = true;
+}
 
 // ---------- salas na rede ----------
 
@@ -195,8 +212,8 @@ function roomCard(r) {
   let line;
   if (r.status === 'loading') line = 'Consultando a sala…';
   else if (!info) line = 'Sem resposta — toque para tentar entrar.';
-  else if (info.game) line = `${info.game.icon || '🎲'} ${info.game.name} em andamento`;
-  else line = '⏳ No lobby, aguardando o jogo';
+  else if (info.game) line = `${info.game.name} em andamento`;
+  else line = 'No lobby, aguardando o jogo';
   return h(
     'button.room-card',
     {
@@ -204,7 +221,7 @@ function roomCard(r) {
       onclick: () => (r.status === 'ok' ? enterRoom(roomBase(r)) : probeAndEnter(roomBase(r), null)),
       'aria-label': `Entrar em ${title}. ${line}${info ? `. ${info.players} jogador(es)` : ''}`,
     },
-    h('span.icon', { 'aria-hidden': 'true' }, info && info.game ? info.game.icon || '🎲' : '🏠'),
+    info && info.game ? gameArt(info.game, 'game-art small') : h('span.game-art.small.room-art', { 'aria-hidden': 'true' }, icon('host')),
     h(
       'span.room-text',
       null,
@@ -212,17 +229,18 @@ function roomCard(r) {
       h('span.desc', null, line),
       h('span.addr', null, `${hostForUrl(r.host)}:${r.port}`)
     ),
-    info ? h('span.chip', { title: 'Jogadores na sala' }, `👥 ${info.players}`) : null
+    info ? h('span.chip', { title: 'Jogadores na sala' }, icon('users'), String(info.players)) : null
   );
 }
 
 function renderRooms() {
   if (!NATIVE) return;
+  joinCount.textContent = rooms.size ? ` · ${rooms.size} por perto` : '';
   searchStatus.textContent = discoveryError
-    ? `⚠️ Busca automática indisponível: ${discoveryError}`
+    ? `Busca automática indisponível: ${discoveryError}`
     : rooms.size
       ? `${rooms.size} sala(s) encontrada(s). Toque para entrar.`
-      : '🔎 Procurando salas na rede…';
+      : 'Procurando salas na rede…';
   if (!rooms.size) {
     fill(
       roomsList,
@@ -378,7 +396,7 @@ const addressForm = h(
       probeAndEnter(parsed.base, addressSubmit);
     },
   },
-  h('label.field', { for: 'room-address' }, h('span', null, '⌨️ Digitar endereço da sala')),
+  h('label.field', { for: 'room-address' }, h('span', null, icon('keyboard'), 'Digitar endereço da sala')),
   h('div.row', null, h('div.grow', null, addressInput), addressSubmit),
   addressError
 );
@@ -418,7 +436,7 @@ function scanRoomQr() {
 }
 
 const qrButton = scannerSupported()
-  ? h('button.block', { type: 'button', id: 'scan-qr', onclick: scanRoomQr }, '📷 Ler QR code')
+  ? h('button.block', { type: 'button', id: 'scan-qr', onclick: scanRoomQr }, icon('qr'), 'Ler QR code')
   : null;
 
 const roomsPanel = h(
@@ -427,8 +445,8 @@ const roomsPanel = h(
   h(
     'div.panel-head',
     null,
-    h('h2', null, '📡 Salas na rede'),
-    NATIVE ? h('button.compact', { type: 'button', onclick: () => restartDiscovery(), 'aria-label': 'Procurar salas de novo' }, '🔄 Atualizar') : null
+    h('h2', null, icon('radar'), 'Salas por perto'),
+    NATIVE ? h('button.compact.ghost', { type: 'button', onclick: () => restartDiscovery(), 'aria-label': 'Procurar salas de novo' }, icon('refresh'), 'Atualizar') : null
   ),
   NATIVE
     ? [searchStatus, roomsList]
@@ -451,22 +469,32 @@ fill(
     h(
       'header.central-hero',
       null,
-      h('img.logo', { src: '/icons/icon.svg', alt: '' }),
-      h('h1', null, 'Central de Jogos'),
-      h('p.muted', null, 'Jogos para jogar junto na mesma rede — sem internet.')
+      h(
+        'div.hero-top',
+        null,
+        mascot('mascot hero-mascot'),
+        h(
+          'div.hero-text',
+          null,
+          h('h1.wordmark', null, 'Junta', h('span', null, 'Aí')),
+          h('p', null, 'Jogos em grupo no celular, na mesma rede.')
+        )
+      ),
+      h('p.net-chip', null, icon('network'), h('span', null, h('strong', null, 'Rede local'), ' · funciona sem internet')),
+      namePanel
     ),
-    namePanel,
     catalogPanel,
     roomsPanel
-  )
+  ),
+  actionBar
 );
 renderRooms();
 
 // Aviso ao voltar de uma sala (?aviso=closed|kicked|left), vindo da tela do jogador.
 {
   const AVISOS = {
-    closed: ['🚪 A sala foi encerrada pelo host.', 'info'],
-    kicked: ['🚫 Você foi removido da sala pelo host.', 'error'],
+    closed: ['A sala foi encerrada pelo host.', 'info'],
+    kicked: ['Você foi removido da sala pelo host.', 'error'],
     left: ['Você saiu da sala.', 'info'],
   };
   const params = new URLSearchParams(location.search);
@@ -477,7 +505,7 @@ renderRooms();
       'div.notice-banner',
       { role: 'alert' },
       h('span', null, aviso[0]),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar aviso', onclick: () => banner.remove() }, '✕')
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar aviso', onclick: () => banner.remove() }, icon('close'))
     );
     app.prepend(banner);
     toast(aviso[0], aviso[1], 5000);

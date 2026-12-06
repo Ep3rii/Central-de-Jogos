@@ -59,9 +59,9 @@ export class Hub {
    * @param {() => number} [opts.random]
    * @param {(msg: string) => void} [opts.log]
    */
-  constructor({ games, random = Math.random, log = () => {}, roomName = 'Central de Jogos' }) {
+  constructor({ games, random = Math.random, log = () => {}, roomName = 'JuntaAí' }) {
     this.games = games;
-    this.roomName = cleanName(roomName, MAX_ROOM_NAME) || 'Central de Jogos';
+    this.roomName = cleanName(roomName, MAX_ROOM_NAME) || 'JuntaAí';
     this.random = random;
     this.log = log;
     /** @type {Map<string, {pid:string,id:string,name:string,streams:Set<any>,joinedAt:number}>} pid -> jogador */

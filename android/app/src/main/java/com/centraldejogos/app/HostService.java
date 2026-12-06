@@ -114,7 +114,7 @@ public class HostService extends Service {
             return START_NOT_STICKY;
         }
         String name = intent == null ? null : intent.getStringExtra(EXTRA_NAME);
-        if (name == null || name.trim().isEmpty()) name = "Central de Jogos";
+        if (name == null || name.trim().isEmpty()) name = "JuntaAí";
         lastName = name;
         Notification n = buildNotification(name);
         try {

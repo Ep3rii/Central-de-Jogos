@@ -1,4 +1,8 @@
-# 🎮 Central de Jogos
+<p align="center"><img src="public/icons/icon.svg" width="112" alt="Ícone do JuntaAí: celular sorridente de braços abertos, com jogadores em volta"></p>
+
+# JuntaAí
+
+> Antes chamado **Central de Jogos** (o repositório e o ID do pacote Android continuam com esse nome).
 
 [![CI](https://github.com/Ep3rii/Central-de-Jogos/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/Central-de-Jogos/actions/workflows/ci.yml)
 
@@ -6,7 +10,9 @@ Jogos em grupo **pelo celular, na rede local, sem internet**. É um **app Androi
 escolhe o jogo e toca em **Criar sala** — o próprio celular vira o host. Os outros entram pelo app
 (a sala aparece sozinha na lista) ou pelo navegador, lendo o QR code.
 
-Primeiro jogo disponível: **🎱 Bingo** (75 bolas).
+Primeiro jogo disponível: **Bingo** (75 bolas).
+
+Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-juntaai/`](specs/004-identidade-juntaai/).
 
 ## Como funciona
 
@@ -29,11 +35,11 @@ Primeiro jogo disponível: **🎱 Bingo** (75 bolas).
    desconhecidos" quando o Android pedir.
 2. Abra o app e, no Android 17+, permita **Dispositivos próximos / rede local** — sem isso as salas
    não são encontradas.
-3. **Host**: informe seu nome → no jogo, toque em **➕ Criar sala**. O painel mostra o QR code e o
+3. **Host**: informe seu nome → escolha o jogo e toque em **Criar sala** (rodapé da central). O painel mostra o QR code e o
    endereço. A sala continua aberta mesmo com o app em segundo plano (notificação "Sala aberta",
    com o botão **Fechar sala**). **Fechar sala** no painel ou na notificação encerra tudo.
-4. **Jogador com o app**: abra a central → **📡 Salas na rede** → toque na sala. Se ela não
-   aparecer, toque em **📷 Ler QR code** e aponte para o QR do host, ou digite o endereço mostrado
+4. **Jogador com o app**: abra a central → **Entrar numa sala** (ou role até **Salas por perto**) → toque na sala. Se ela não
+   aparecer, toque em **Ler QR code** e aponte para o QR do host, ou digite o endereço mostrado
    pelo host (ex.: `192.168.0.10:8080`).
 5. **Jogador sem o app**: leia o QR code do painel com a câmera e jogue pelo navegador.
 
@@ -53,9 +59,9 @@ Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectare
 | Sintoma | Solução |
 | --- | --- |
 | A sala não aparece na lista | Mesma Wi‑Fi? Redes de visitantes bloqueiam a busca: digite o endereço ou use o hotspot do host. |
-| Nada carrega no app (Android 17+) | Configurações › Apps › Central de Jogos › Permissões › permita **Dispositivos próximos**. |
+| Nada carrega no app (Android 17+) | Configurações › Apps › JuntaAí › Permissões › permita **Dispositivos próximos**. |
 | Celular não abre o endereço | Confirme a mesma rede. Algumas redes isolam aparelhos: use o hotspot do host. |
-| Sala caiu com o app em segundo plano | Algumas marcas (ex.: Samsung) encerram apps para economizar bateria: em Configurações › Apps › Central de Jogos › Bateria, escolha "Sem restrições". |
+| Sala caiu com o app em segundo plano | Algumas marcas (ex.: Samsung) encerram apps para economizar bateria: em Configurações › Apps › JuntaAí › Bateria, escolha "Sem restrições". |
 
 ## Gerar o APK
 

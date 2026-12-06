@@ -1,4 +1,5 @@
 // Painel do host: convite (QR), jogadores, catálogo e jogo ativo.
+import { icon, mascot, gameArt } from './icons.js';
 import { h, clear, fill, add, toast, setStatus, modal, speak, keepAwake, vibrate, voiceEnabled, setVoiceEnabled, avatar } from './ui.js';
 import { post, getInfo, connect, setTransport } from './net.js';
 import { createGameSlot } from './games.js';
@@ -50,7 +51,7 @@ const playBtnLobby = h('button.block', { type: 'button', onclick: () => togglePl
 const playPanel = h(
   'section.panel',
   null,
-  h('h2', null, '🎮 Você também joga?'),
+  h('h2', null, icon('games'), 'Você também joga?'),
   h('p.muted.small', { style: { marginTop: 0 } }, 'Entre na sala como jogador neste mesmo aparelho. O painel do host continua aqui.'),
   playBtnLobby
 );
@@ -59,8 +60,8 @@ lobbyView.append(invitePanel, h('div.stack', null, playPanel, playersPanel, cata
 const gameTitle = h('h1');
 const playerCount = h('button.chip', { type: 'button', onclick: () => openPlayersModal(), title: 'Ver e remover jogadores' });
 const playBtnGame = h('button', { type: 'button', onclick: () => togglePlay() });
-const tabPanel = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('panel') }, '🎛️ Painel');
-const tabPlay = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('play') }, '🎮 Minha jogada');
+const tabPanel = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('panel') }, icon('panel'), 'Painel');
+const tabPlay = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('play') }, icon('games'), 'Minha jogada');
 const tabs = h('div.host-tabs', { role: 'tablist', 'aria-label': 'Painel ou sua jogada', hidden: true }, tabPanel, tabPlay);
 const hostPane = h('div.host-pane', { id: 'game-slot' });
 const playPane = h('div.host-play-pane');
@@ -74,7 +75,7 @@ const gameView = h(
     gameTitle,
     playerCount,
     playBtnGame,
-    h('button', { type: 'button', onclick: openInviteModal }, '📲 Convidar'),
+    h('button', { type: 'button', onclick: openInviteModal }, icon('qr'), 'Convidar'),
     h('button.danger', { type: 'button', onclick: endGame }, 'Encerrar jogo')
   ),
   tabs,
@@ -105,9 +106,8 @@ function syncPlay(playing) {
   split.classList.toggle('playing', playing);
   tabs.hidden = !playing;
   if (!playing) setTab('panel');
-  const label = playing ? '✓ Jogando — sair do jogo' : '🎮 Jogar também';
-  playBtnLobby.textContent = label;
-  playBtnGame.textContent = playing ? '✓ Jogando' : '🎮 Jogar também';
+  fill(playBtnLobby, icon(playing ? 'check' : 'games'), playing ? 'Jogando — sair do jogo' : 'Jogar também');
+  fill(playBtnGame, icon(playing ? 'check' : 'games'), playing ? 'Jogando' : 'Jogar também');
   playBtnGame.title = playing ? 'Você está jogando neste aparelho. Toque para parar.' : 'Jogar também neste aparelho';
   playBtnLobby.classList.toggle('primary', !playing);
 }
@@ -134,7 +134,7 @@ function togglePlay() {
     h('label.field', null, h('span', null, 'Seu apelido'), input),
     submit
   );
-  const close = modal('🎮 Jogar também', form);
+  const close = modal([icon('games'), 'Jogar também'], form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = input.value.trim();
@@ -215,13 +215,18 @@ function inviteContent() {
     const qr = qrDataUrl(url);
     add(
       box,
-      qr ? h('img.qr', { src: qr, alt: `QR code para ${url}` }) : null,
-      h('p.muted.small', null, 'Conecte-se à mesma rede Wi‑Fi (ou ao hotspot deste aparelho) e leia o QR code, ou acesse:'),
-      h('div.join-url', null, url.replace(/\/$/, ''))
+      h(
+        'div.invite-card',
+        null,
+        qr ? h('img.qr', { src: qr, alt: `QR code para ${url}` }) : null,
+        h('p.small', { style: { margin: '0 0 6px', fontWeight: 700 } }, 'Aponte a câmera para entrar pelo navegador'),
+        h('div.join-url', null, url.replace(/\/$/, ''))
+      ),
+      h('p.muted.small', null, 'Todos na mesma Wi‑Fi (ou no hotspot deste aparelho). Quem tem o app vê a sala sozinha na lista.')
     );
   } else {
     box.append(
-      h('p', null, '⚠️ Não foi possível detectar o endereço deste aparelho na rede.'),
+      h('p', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, icon('warning'), 'Não foi possível detectar o endereço deste aparelho na rede.'),
       h(
         'p.muted.small',
         null,
@@ -291,13 +296,13 @@ function inviteContent() {
 let inviteModalWrap = null;
 
 function refreshInvite() {
-  fill(invitePanel, h('h2', null, '📲 Convide os jogadores'), inviteContent());
+  fill(invitePanel, h('h2', null, icon('invite'), 'Convide a galera'), inviteContent());
   if (inviteModalWrap) fill(inviteModalWrap, inviteContent());
 }
 
 function openInviteModal() {
   inviteModalWrap = h('div.invite', null, inviteContent());
-  modal('Convide os jogadores', inviteModalWrap, {
+  modal([icon('invite'), 'Convide a galera'], inviteModalWrap, {
     onClose: () => {
       inviteModalWrap = null;
     },
@@ -308,7 +313,7 @@ function openInviteModal() {
 
 /** Lista de jogadores com o botão de remover (lobby e janela "Jogadores" durante o jogo). */
 function playersList(players) {
-  if (!players.length) return h('p.empty', null, 'Ninguém entrou ainda. Mostre o QR code! 👆');
+  if (!players.length) return h('div.empty.wait-card', null, mascot(), h('p', { style: { margin: 0 } }, 'Ninguém entrou ainda. Mostre o QR code!'));
   return h(
     'ul.players',
     null,
@@ -322,7 +327,8 @@ function playersList(players) {
         h(
           'button.kick-btn',
           { type: 'button', title: `Remover ${p.name} da sala`, 'aria-label': `Remover ${p.name} da sala`, onclick: () => kick(p) },
-          '🚫 Remover'
+          icon('ban'),
+          'Remover'
         )
       )
     )
@@ -333,7 +339,7 @@ let playersModalBody = null;
 
 function openPlayersModal() {
   playersModalBody = h('div', null, playersList(lobby ? lobby.players : []));
-  modal('👥 Jogadores na sala', playersModalBody, {
+  modal([icon('users'), 'Jogadores na sala'], playersModalBody, {
     onClose: () => {
       playersModalBody = null;
     },
@@ -342,15 +348,15 @@ function openPlayersModal() {
 
 function renderPlayers() {
   const players = lobby.players;
-  playerCount.textContent = `👥 ${players.filter((p) => p.connected).length}/${players.length}`;
+  fill(playerCount, icon('users'), `${players.filter((p) => p.connected).length}/${players.length}`);
   playerCount.setAttribute('aria-label', `Jogadores: ${players.length}. Toque para ver ou remover.`);
-  fill(playersPanel, h('h2', null, '👥 Jogadores ', h('span.count', null, String(players.length))), playersList(players));
+  fill(playersPanel, h('h2', null, icon('users'), 'Jogadores ', h('span.count', null, String(players.length))), playersList(players));
   if (playersModalBody) fill(playersModalBody, playersList(players));
 }
 
 function renderCatalog() {
   fill(catalogPanel, 
-    h('h2', null, '🎮 Escolha um jogo'),
+    h('h2', null, icon('games'), 'Escolha um jogo'),
     h(
       'div.catalog',
       null,
@@ -358,7 +364,7 @@ function renderCatalog() {
         h(
           'button.game-card',
           { type: 'button', onclick: () => openGameSetup(g) },
-          h('span.icon', { 'aria-hidden': 'true' }, g.icon || '🎲'),
+          gameArt(g),
           h('span.title', null, g.name),
           h('span.desc', null, g.description)
         )
@@ -366,9 +372,9 @@ function renderCatalog() {
       h(
         'div.game-card.soon.btn',
         { 'aria-disabled': 'true' },
-        h('span.icon', { 'aria-hidden': 'true' }, '✨'),
+        h('span.game-art.soon-art', { 'aria-hidden': 'true' }, icon('sparkles')),
         h('span.title', null, 'Mais jogos em breve'),
-        h('span.desc', null, 'A central aceita novos jogos como plugins.')
+        h('span.desc', null, 'Novos jogos chegam à central como plugins.')
       )
     )
   );
@@ -414,7 +420,7 @@ function openGameSetup(game) {
     connected < game.minPlayers ? h('p.muted.small', null, `Este jogo precisa de pelo menos ${game.minPlayers} jogador(es).`) : null;
   const start = h('button.primary.block.big', { type: 'submit' }, `Iniciar ${game.name}`);
   add(form, warn, start);
-  const close = modal(`${game.icon || ''} ${game.name}`, form);
+  const close = modal(game.name, form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const options = {};
@@ -475,7 +481,7 @@ function onMessage(msg) {
       h(
         'div.hero',
         null,
-        h('img.logo', { src: '/icons/icon.svg', alt: '' }),
+        mascot(),
         h('h1', null, 'Sala encerrada'),
         h('p.muted', null, 'O servidor da sala foi fechado. Os jogadores foram avisados.'),
         h('button.primary.block', { type: 'button', onclick: () => location.replace('/') }, 'Voltar')
@@ -492,7 +498,7 @@ function showKeyForm(error) {
     h(
       'div.hero',
       null,
-      h('img.logo', { src: '/icons/icon.svg', alt: '' }),
+      mascot(),
       h('h1', null, 'Painel do host'),
       h('p.muted', null, 'Este aparelho não é o host. Para controlar a sala daqui, informe a chave de host mostrada no aparelho que está rodando o servidor.'),
       error ? h('p', { style: { color: 'var(--danger)' } }, error) : null,
@@ -637,7 +643,7 @@ async function bootNative() {
       h(
         'div.hero',
         null,
-        h('img.logo', { src: '/icons/icon.svg', alt: '' }),
+        mascot(),
         h('h1', null, 'Não foi possível criar a sala'),
         h('p.muted', null, err && err.message ? err.message : 'Erro desconhecido.'),
         h(
@@ -662,7 +668,7 @@ async function bootNative() {
 const voiceBtn = document.getElementById('voice');
 function syncVoice() {
   const on = voiceEnabled();
-  voiceBtn.textContent = on ? '🔊' : '🔇';
+  fill(voiceBtn, icon(on ? 'volume' : 'mute'));
   voiceBtn.setAttribute('aria-pressed', String(on));
   voiceBtn.title = on ? 'Narração ligada' : 'Narração desligada';
   voiceBtn.hidden = !('speechSynthesis' in window);

@@ -1,6 +1,6 @@
 {
   "appId": "com.centraldejogos.app",
-  "appName": "Central de Jogos",
+  "appName": "JuntaAí",
   "webDir": "public",
   "server": {
     "androidScheme": "http",

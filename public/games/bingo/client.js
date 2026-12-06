@@ -1,5 +1,6 @@
 // Bingo — cliente (host e jogador). Contrato: specs/001-central-jogos-bingo/contracts/game-plugin.md
 import { h, clear, fill, modal, avatar } from '/js/ui.js';
+import { icon } from '/js/icons.js';
 
 const LETTERS = ['B', 'I', 'N', 'G', 'O'];
 const CENTER = 12;
@@ -100,13 +101,13 @@ function mountHost(root, api) {
   const stage = h('div.ball-stage', { 'aria-live': 'polite' });
   const recent = h('div.recent');
   const counter = h('p.counter');
-  const drawBtn = h('button.primary.block.big', { type: 'button' }, '🎱 Sortear número');
+  const drawBtn = h('button.primary.block.big', { type: 'button' }, icon('ball'), 'Sortear número');
   const autoSel = h(
     'select',
     { 'aria-label': 'Sorteio automático' },
     AUTO_CHOICES.map((s) => h('option', { value: s }, s ? `A cada ${s} s` : 'Desligado'))
   );
-  const newRoundBtn = h('button', { type: 'button' }, '🔄 Nova rodada');
+  const newRoundBtn = h('button', { type: 'button' }, icon('refresh'), 'Nova rodada');
   const patternInfo = h('div.pattern-info');
 
   const winnersPanel = h('section.panel.winners', { hidden: true });
@@ -138,7 +139,7 @@ function mountHost(root, api) {
           recent,
           counter,
           drawBtn,
-          h('label.field', { style: { marginTop: '12px' } }, h('span', null, '⏱️ Sorteio automático'), autoSel),
+          h('label.field', { style: { marginTop: '12px' } }, h('span', null, icon('clock'), 'Sorteio automático'), autoSel),
           h('div.row', { style: { marginTop: '12px' } }, patternInfo, h('div', { style: { marginLeft: 'auto' } }, newRoundBtn))
         ),
         winnersPanel
@@ -146,9 +147,9 @@ function mountHost(root, api) {
       h(
         'div.stack',
         null,
-        h('section.panel', null, h('h2', null, '🔢 Números sorteados'), board),
-        h('section.panel', null, h('h2', null, '🏁 Quem está perto'), playersList),
-        h('section.panel', null, h('details', null, h('summary', null, h('strong', null, '📝 Registro da rodada')), logList))
+        h('section.panel', null, h('h2', null, icon('grid'), 'Números sorteados'), board),
+        h('section.panel', null, h('h2', null, icon('flag'), 'Quem está perto'), playersList),
+        h('section.panel', null, h('details', null, h('summary', null, h('strong', null, 'Registro da rodada')), logList))
       )
     )
   );
@@ -222,7 +223,7 @@ function mountHost(root, api) {
     const finished = v.phase === 'finished';
     const exhausted = v.drawn.length >= v.total;
     drawBtn.disabled = finished || exhausted;
-    drawBtn.textContent = finished ? '🏆 Rodada encerrada' : exhausted ? 'Todos os números sorteados' : '🎱 Sortear número';
+    fill(drawBtn, icon(finished ? 'trophy' : 'ball'), finished ? 'Rodada encerrada' : exhausted ? 'Todos os números sorteados' : 'Sortear número');
     if (document.activeElement !== autoSel) syncAuto(v);
     autoSel.disabled = finished || exhausted;
     fill(patternInfo, patternPreview(v), h('div', null, h('div.muted.small', null, 'Padrão'), h('strong', null, v.patternLabel)));
@@ -238,7 +239,7 @@ function mountHost(root, api) {
     winnersPanel.hidden = !v.winners.length;
     if (v.winners.length) {
       fill(winnersPanel, 
-        h('h2', null, '🏆 BINGO!'),
+        h('h2', null, icon('trophy'), 'BINGO!'),
         v.winners.map((w) =>
           h('div.winner', null, h('div.winner-name', null, avatar(w.name), w.name), w.numbers ? staticCard(w.numbers, w.cells) : null)
         ),
