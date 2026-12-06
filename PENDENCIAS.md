@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.1.0
+**Última atualização:** 2026-12-05 — versão 2.1.1
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -15,7 +15,6 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P2 | 🔴 | **Build de release assinado** (keystore fora do repositório, senhas em variáveis de ambiente) e preparação para a Play Store (política de privacidade, ícones, capturas). Hoje só existe APK de debug. | `android/app/build.gradle` |
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
 | P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: especificação escrita, esclarecida, revisada e com `/speckit-clarify` concluído (`specs/003-jogos-classicos/spec.md`): Jogo da Velha, Forca, Quatro em Linha, Reversi, Damas, Batalha Naval, Resta Um, Sudoku, Dominó, Ludo e Xadrez, com mesas/espectadores, 3 modos de formar partidas, modos corrida/livre e computador em 3 níveis. Próximo passo: `/speckit-plan` da etapa 1 (base de partidas + Jogo da Velha + computador); cada jogo seguinte terá seu próprio ciclo. | `specs/003-jogos-classicos/` |
-
 | P16 | 🟠 | **Validar a identidade JuntaAí em aparelhos reais** (feature 004): ícone adaptativo nas máscaras do launcher, ícone temático (Android 13+), splash no Android 12+ (fundo marinho + ícone) e no 8–11 (PNG), fontes carregando no navegador dos jogadores e rodapé fixo da central em telas pequenas. Conferido só no navegador (320/360/800 px) e na conversão dos VectorDrawables. | `specs/004-identidade-juntaai/` |
 
 ## Bugs conhecidos (a corrigir)
@@ -28,6 +27,8 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-05 | **Verificação da feature 004 (JuntaAí)** — revisão em 4 frentes (código web, Android, licenças/segurança, teste visual no emulador): sem regressões funcionais. Corrigidos 7 achados visuais: rodapé fixo da central cobria o campo "Digitar endereço" com o teclado aberto (agora some enquanto um campo tem foco); avisos por cima do rodapé; margens do cabeçalho anuladas por regra antiga; ícone colado ao texto nos títulos de janelas; aba "Minha jogada" quebrando em 360 px; linha P16 fora da tabela; linha de copyright repetida no OFL da Nunito. |
+| 2026-12-05 | **Segurança do histórico:** um commit da feature 004 trazia o link privado `Claude-Session` na mensagem (só abre com o login do dono; mantido no histórico para não reescrever a `main`). Prevenção: hook `.githooks/commit-msg` bloqueia links de sessão e e-mails pessoais em mensagens de commit; regra no `CLAUDE.md`; branch mesclada apagada e exclusão automática de branches ativada. |
 | 2026-12-05 | **P7 — o host também joga:** botão "🎮 Jogar também" no lobby e na barra do jogo; o host entra na própria sala como jogador (validado pelo servidor como qualquer outro); abas "🎛️ Painel" / "🎮 Minha jogada" em celulares e lado a lado em telas largas; botão BINGO da tela embutida logo abaixo da bola. Corrigido na validação: o jogador do host "desconectava" após ~35 s no app (faltava o sinal de vida no transporte local). |
 | 2026-12-05 | **P13 — responsividade (seletor com texto vazando)** (relato do teste): no Galaxy S10e (~360 dp) o seletor "Padrão de vitória" cortava "Linha (horizontal, vertical ou diago" junto à seta. Rótulos curtos no seletor ("Linha", "Quatro cantos"…) com a explicação abaixo; seletores com seta própria, reticências e espaço reservado; cabeçalho do host prioriza o nome da sala em telas estreitas. Conferido com capturas no emulador simulando S10e, S25 e Tab S10 FE (retrato e paisagem): todos os seletores cabem com folga. |
 | 2026-12-05 | **P12 — alertas do Dependabot no `tar`** (16 alertas, 15 altos): `overrides` força `tar ^8.0.2` (8.1.3) sob o `@capacitor/cli` 9.1.0, que ainda pede `^7.5.3`. O CLI só usa `tar.extract({file, cwd})` (`cap add` e migração iOS), API mantida no 8.x — extração do template Android testada; `npm audit`: 0 vulnerabilidades. Remover o override quando o Capacitor adotar o `tar` 8. |
@@ -55,6 +56,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Versão 2.1.1: correções da verificação da feature 004 (rodapé x teclado, avisos, margens, títulos, abas) e hook `commit-msg` contra dados privados em mensagens; pré-lançamento `v2.1.1-teste`.
 - 2026-12-05 — Versão 2.1.0 (feature 004): o app passa a se chamar **JuntaAí** — mascote e ícone próprios (adaptativo, temático e PNGs), splash, paleta marinho/laranja/amarelo, fontes Fredoka e Nunito vendorizadas (OFL, registradas no `LICENSE`), ícones SVG no lugar de emojis, central com jogo selecionável e rodapé fixo "Criar sala" / "Entrar numa sala · N por perto", QR do host em cartão creme, Bingo nas cores da marca, `icon.svg` opcional por jogo no contrato de plugin e tipo `font/woff2` nos servidores Node e Android — abre P16.
 - 2026-12-05 — Spec 003: no Dominó (modo 100 pontos), cada peça vale a multiplicação das pontas, também no jogo trancado (decisão do dono do produto, com simulação de duração) — avança P9.
 - 2026-12-05 — Spec 003: `/speckit-clarify` com o dono do produto (plano em fatias; Damas oficial + caseira; Dominó com compra só com 2–3, partida por 6 rodadas ou 100 pontos; Forca em turnos ou livre; Ludo sai só com 6 e barreiras opcionais) — avança P9.

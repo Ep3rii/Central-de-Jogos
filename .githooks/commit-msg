@@ -1,0 +1,31 @@
+#!/bin/sh
+# Central de Jogos / JuntaAí — bloqueia dados pessoais ou links privados na mensagem do commit.
+# O repositório é público: mensagens de commit ficam visíveis para todos.
+# Emergência: PULAR_MSG_CHECK=1 git commit ...
+
+if [ "$PULAR_MSG_CHECK" = "1" ]; then
+  exit 0
+fi
+
+msg_file="$1"
+
+# Links de sessões privadas (ex.: trailer "Claude-Session: https://claude.ai/code/session_...").
+if grep -qiE 'claude\.ai/(code|chat)/|session_[A-Za-z0-9]{10,}|^Claude-Session:' "$msg_file"; then
+  echo "" >&2
+  echo "✖ Commit bloqueado: a mensagem contém um link de sessão privada (ex.: Claude-Session)." >&2
+  echo "  Remova a linha e tente de novo." >&2
+  echo "" >&2
+  exit 1
+fi
+
+# E-mails que não sejam os permitidos (noreply do GitHub/Anthropic).
+emails=$(grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$msg_file" | grep -viE '@users\.noreply\.github\.com$|^noreply@anthropic\.com$|^noreply@github\.com$')
+if [ -n "$emails" ]; then
+  echo "" >&2
+  echo "✖ Commit bloqueado: e-mail pessoal na mensagem:" >&2
+  echo "$emails" | sed 's/^/    /' >&2
+  echo "" >&2
+  exit 1
+fi
+
+exit 0

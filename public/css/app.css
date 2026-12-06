@@ -559,6 +559,10 @@ details.more summary {
 .modal-head h2 {
   margin: 0;
   font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 /* ---------- toasts ---------- */
@@ -688,7 +692,7 @@ button.compact,
   margin: 8px 0 4px;
 }
 
-.central-hero p {
+.central-hero .hero-text p {
   margin: 0;
 }
 
@@ -995,6 +999,9 @@ select:disabled {
 
 .host-tabs .tab {
   flex: 1;
+  white-space: nowrap;
+  padding-inline: 10px;
+  gap: 6px;
 }
 
 .host-tabs .tab[aria-selected='true'] {
@@ -1494,4 +1501,32 @@ button .ic {
 
 .central-hero .name-field {
   margin-top: 4px;
+}
+
+/* ---------- feature 004: rodapé fixo da central ---------- */
+/* Com o teclado aberto (campo da central em foco), o rodapé sai da frente do campo digitado. */
+body:has(.central input:focus) .action-bar,
+body.typing .action-bar {
+  display: none;
+}
+
+.central form {
+  scroll-margin-bottom: 180px;
+}
+
+/* Avisos acima do rodapé fixo (como no botão BINGO). */
+body:has(.action-bar) .toasts {
+  bottom: calc(180px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 720px) {
+  body:has(.action-bar) .toasts {
+    bottom: calc(124px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 380px) {
+  .host-tabs .tab .ic {
+    display: none;
+  }
 }

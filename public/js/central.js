@@ -375,6 +375,27 @@ const addressInput = h('input', {
 });
 const addressError = h('p.form-error', { role: 'alert' });
 const addressSubmit = h('button.primary', { type: 'submit' }, 'Entrar');
+// Rodapé fixo some enquanto o teclado está aberto (reserva para WebViews sem :has()).
+document.addEventListener('focusin', (e) => {
+  if (e.target instanceof HTMLInputElement) document.body.classList.add('typing');
+});
+document.addEventListener('focusout', () => {
+  setTimeout(() => {
+    if (!(document.activeElement instanceof HTMLInputElement)) document.body.classList.remove('typing');
+  }, 0);
+});
+// Fechar o teclado pelo botão "voltar" não tira o foco do campo: quando a área visível volta ao
+// tamanho cheio, tiramos o foco para o rodapé reaparecer.
+if (window.visualViewport) {
+  let fullHeight = window.visualViewport.height;
+  window.visualViewport.addEventListener('resize', () => {
+    const h = window.visualViewport.height;
+    if (h > fullHeight) fullHeight = h;
+    const el = document.activeElement;
+    if (h >= fullHeight - 60 && el instanceof HTMLInputElement) el.blur();
+  });
+}
+
 const addressForm = h(
   'form',
   {
