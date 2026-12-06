@@ -18,6 +18,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -97,7 +98,7 @@ function readBody(req) {
 }
 
 /**
- * Cria o servidor da Central de Jogos.
+ * Cria o servidor do JuntaAí.
  * @param {object} [opts]  mesmas opções de createApi, mais:
  * @param {string} [opts.publicHost]  IP/host anunciado no QR (sobrepõe a detecção)
  */

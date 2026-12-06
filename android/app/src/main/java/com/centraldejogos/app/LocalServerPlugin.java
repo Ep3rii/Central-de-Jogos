@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 /**
- * Native LAN server for the "Central de Jogos" host.
+ * Native LAN server for the JuntaAí host (formerly "Central de Jogos").
  *
  * Implements specs/002-app-android/contracts/native-bridge.md: a minimal HTTP/1.1 server whose
  * /api/* requests are forwarded to JavaScript ("request" event) and answered via respond /
@@ -161,8 +161,8 @@ public class LocalServerPlugin extends Plugin {
     @PluginMethod
     public void start(PluginCall call) {
         int basePort = call.getInt("port", 8080);
-        String serviceName = call.getString("serviceName", "Central de Jogos");
-        if (serviceName == null || serviceName.trim().isEmpty()) serviceName = "Central de Jogos";
+        String serviceName = call.getString("serviceName", "JuntaAí");
+        if (serviceName == null || serviceName.trim().isEmpty()) serviceName = "JuntaAí";
         if (basePort < 1 || basePort > 65535) {
             call.reject("Porta inválida.");
             return;
@@ -810,6 +810,8 @@ public class LocalServerPlugin extends Plugin {
                 return "application/manifest+json; charset=utf-8";
             case "png":
                 return "image/png";
+            case "woff2":
+                return "font/woff2";
             case "jpg":
             case "jpeg":
                 return "image/jpeg";
@@ -1156,7 +1158,7 @@ public class LocalServerPlugin extends Plugin {
             i += Character.charCount(cp);
         }
         String r = out.toString().trim();
-        return r.isEmpty() ? "Central de Jogos" : r;
+        return r.isEmpty() ? "JuntaAí" : r;
     }
 
     private void registerService(String serviceName, int port) {

@@ -1,5 +1,6 @@
 // Aplicativo do jogador: entrada com apelido, lobby e jogo ativo.
 import { h, clear, fill, toast, setStatus, vibrate, avatar } from './ui.js';
+import { icon, mascot } from './icons.js';
 import { post, getInfo, connect } from './net.js';
 import { createGameSlot } from './games.js';
 
@@ -87,13 +88,13 @@ function showJoin(message) {
     h(
       'div.hero',
       null,
-      h('img.logo', { src: '/icons/icon.svg', alt: '' }),
-      h('h1', null, 'Central de Jogos'),
-      h('p.muted', null, 'Diga como quer ser chamado e entre na sala.'),
+      mascot(),
+      h('h1.wordmark', null, 'Junta', h('span', null, 'Aí')),
+      h('p.muted', null, 'Diga como a galera te chama e entre na sala.'),
       message ? h('p', { role: 'alert', style: { color: 'var(--accent)' } }, message) : null,
       form,
       appMode
-        ? h('button.block', { type: 'button', style: { marginTop: '12px' }, onclick: () => location.replace(CENTRAL_URL) }, '🏠 Voltar à central')
+        ? h('button.block', { type: 'button', style: { marginTop: '12px' }, onclick: () => location.replace(CENTRAL_URL) }, icon('home'), 'Voltar à central')
         : null,
       isHostDevice && !appMode
         ? h('p.small', { style: { marginTop: '24px' } }, 'Este aparelho é o host. ', h('a', { href: '/host' }, 'Abrir painel do host →'))
@@ -121,11 +122,11 @@ let lostTimer = null;
 const lostBanner = h(
   'div.offline-banner',
   { role: 'alert', hidden: true },
-  h('span', null, '📡 Sem conexão com a sala. Tentando reconectar…'),
+  h('span', null, 'Sem conexão com a sala. Tentando reconectar…'),
   h(
     'div.row',
     { style: { justifyContent: 'center', marginTop: '6px' } },
-    h('button.compact', { type: 'button', onclick: () => leaveRoom(false) }, appMode ? '🏠 Voltar à central' : 'Sair da sala')
+    h('button.compact', { type: 'button', onclick: () => leaveRoom(false) }, appMode ? [icon('home'), 'Voltar à central'] : 'Sair da sala')
   )
 );
 document.body.insertBefore(lostBanner, document.getElementById('app'));
@@ -189,16 +190,16 @@ function renderLobby() {
   const players = lobby.players;
   fill(lobbyView, 
     h(
-      'section.panel',
-      { style: { textAlign: 'center' } },
-      h('div', { style: { fontSize: '3rem' } }, '⏳'),
+      'section.panel.wait-card',
+      null,
+      mascot(),
       h('h2', { style: { justifyContent: 'center' } }, `Olá, ${me.name}!`),
       h('p.muted', null, lobby.hostConnected ? 'Aguardando o host escolher um jogo…' : 'Aguardando o host se conectar…')
     ),
     h(
       'section.panel',
       null,
-      h('h2', null, '👥 Na sala ', h('span.count', null, String(players.length))),
+      h('h2', null, icon('users'), 'Na sala ', h('span.count', null, String(players.length))),
       h(
         'div.chips',
         null,

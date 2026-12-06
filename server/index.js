@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Inicia o host da Central de Jogos.
+ * Inicia o host do JuntaAí (antiga Central de Jogos).
  *
  *   node server/index.js [--port 8080] [--ip 192.168.0.10] [--key ABC123]
  *
@@ -28,7 +28,7 @@ app
   .then((port) => {
     const urls = app.joinUrls();
     const line = '─'.repeat(52);
-    console.log(`\n${line}\n  🎮  CENTRAL DE JOGOS — host ativo\n${line}`);
+    console.log(`\n${line}\n  JUNTAAÍ — host ativo\n${line}`);
     console.log(`  Painel do host (neste aparelho):  http://localhost:${port}/host`);
     if (urls.length) {
       console.log('  Jogadores entram por:');

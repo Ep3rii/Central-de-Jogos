@@ -28,6 +28,10 @@ Componentes de terceiros (mantêm suas próprias licenças):
 - Capacitor e @capacitor/app — Copyright (c) Ionic — Licença MIT (ferramentas de build e
   runtime do app Android; código do template em android/).
 - Gradle Wrapper — Apache License 2.0 (android/gradle/wrapper/).
+- Fredoka — Copyright 2016 The Fredoka Project Authors — SIL Open Font License 1.1
+  (public/fonts/fredoka-*.woff2, subconjunto latino; licença em public/fonts/Fredoka-OFL.txt).
+- Nunito — Copyright 2014 The Nunito Project Authors — SIL Open Font License 1.1
+  (public/fonts/nunito-*.woff2, subconjunto latino; licença em public/fonts/Nunito-OFL.txt).
 
 Origem: o projeto começou a partir de um bingo web de @Ep3rii e @Dinizddc publicado sob a
 Unlicense (domínio público). O código atual foi reescrito; aquele material de origem continua em

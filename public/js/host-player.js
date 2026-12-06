@@ -3,6 +3,7 @@
 // navegador, em processo no app). O servidor trata esse jogador como qualquer outro: valida as
 // jogadas e confere o BINGO normalmente.
 import { h, fill, toast, vibrate } from './ui.js';
+import { mascot } from './icons.js';
 import { post, connect } from './net.js';
 import { createGameSlot } from './games.js';
 
@@ -49,7 +50,7 @@ export function createHostPlayer({ root, onChange, persist = true }) {
     if (hasGame) return;
     fill(
       waiting,
-      h('div', { style: { fontSize: '2rem' }, 'aria-hidden': 'true' }, '🎮'),
+      mascot(),
       h('p', null, me ? `Você está na sala como ${me.name}.` : 'Entrando na sala…'),
       h('p.muted.small', null, 'Quando o jogo começar, sua cartela aparece aqui.')
     );

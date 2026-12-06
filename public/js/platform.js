@@ -88,7 +88,7 @@ export function savedName() {
 /** Nome da sala criada neste aparelho. */
 export function defaultRoomName() {
   const name = savedName();
-  return name ? `Sala de ${name}` : 'Central de Jogos';
+  return name ? `Sala de ${name}` : 'JuntaAí';
 }
 
 /**

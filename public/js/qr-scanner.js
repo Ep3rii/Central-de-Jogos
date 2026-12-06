@@ -1,6 +1,7 @@
 // Leitor de QR code em tela cheia (câmera traseira). Usa o BarcodeDetector nativo quando existe;
 // senão, o decodificador jsQR (vendor/jsqr.mjs, Apache-2.0), carregado só quando necessário.
-import { h } from './ui.js';
+import { h, fill } from './ui.js';
+import { icon } from './icons.js';
 
 const SCAN_INTERVAL_MS = 150;
 /** Lado maior do quadro analisado pelo jsQR (quadros menores = leitura mais rápida). */
@@ -103,7 +104,7 @@ export function openScanner({ accept, hint = 'Aponte a câmera para o QR code mo
   const waiting = h(
     'div.qr-waiting',
     null,
-    h('div.qr-waiting-icon', { 'aria-hidden': 'true' }, '📷'),
+    h('div.qr-waiting-icon', { 'aria-hidden': 'true' }, icon('camera')),
     h('p', null, 'Permita o acesso à câmera para ler o QR code da sala.'),
     h('p.muted.small', null, 'O Android vai perguntar na primeira vez.')
   );
@@ -112,7 +113,7 @@ export function openScanner({ accept, hint = 'Aponte a câmera para o QR code mo
   video.setAttribute('muted', '');
   video.muted = true;
   const status = h('p.qr-status', { role: 'status', 'aria-live': 'polite' }, 'Abrindo a câmera…');
-  const cancelBtn = h('button.qr-cancel', { type: 'button' }, '✕ Cancelar');
+  const cancelBtn = h('button.qr-cancel', { type: 'button' }, icon('close'), 'Cancelar');
   const frame = h('div.qr-frame', { 'aria-hidden': 'true', hidden: true });
   const overlay = h(
     'div.qr-scanner',
@@ -161,11 +162,11 @@ export function openScanner({ accept, hint = 'Aponte a câmera para o QR code mo
     frame.hidden = true;
     if (!waiting.isConnected) overlay.insertBefore(waiting, overlay.firstChild);
     waiting.classList.add('failed');
-    waiting.querySelector('.qr-waiting-icon').textContent = '🚫';
+    fill(waiting.querySelector('.qr-waiting-icon'), icon('ban'));
     // O texto de espera ("Permita… o Android vai perguntar") não vale mais: o erro abaixo explica.
     for (const el of waiting.querySelectorAll('p')) el.remove();
     waiting.append(h('p', null, 'Não foi possível usar a câmera.'));
-    status.textContent = `⚠️ ${message}`;
+    status.textContent = message;
     status.classList.add('error');
     cancelBtn.textContent = 'Voltar';
     cancelBtn.focus();
@@ -179,7 +180,7 @@ export function openScanner({ accept, hint = 'Aponte a câmera para o QR code mo
     }
     if (text !== lastRejected) {
       lastRejected = text;
-      status.textContent = 'Este QR code não é de uma sala da Central de Jogos.';
+      status.textContent = 'Este QR code não é de uma sala do JuntaAí.';
     }
     return false;
   }

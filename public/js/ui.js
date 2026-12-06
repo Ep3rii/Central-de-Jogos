@@ -1,4 +1,5 @@
-// Utilitários de interface compartilhados (sem dependências).
+// Utilitários de interface compartilhados (sem dependências externas).
+import { icon } from './icons.js';
 
 /**
  * Cria elementos DOM com segurança (texto sempre via textContent).
@@ -149,6 +150,11 @@ export function setStatus(state) {
 const modalStack = [];
 
 /** Diálogo modal simples. Retorna função para fechar. */
+/** Texto de um título que pode misturar ícones e texto (para aria-label). */
+function textOf(title) {
+  return (Array.isArray(title) ? title : [title]).filter((t) => typeof t === 'string').join(' ').trim();
+}
+
 export function modal(title, content, { onClose } = {}) {
   let closed = false;
   const close = () => {
@@ -171,8 +177,8 @@ export function modal(title, content, { onClose } = {}) {
     { onclick: (e) => e.target === overlay && close() },
     h(
       'div.modal',
-      { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      h('div.modal-head', null, h('h2', null, title), h('button.icon-btn', { onclick: close, 'aria-label': 'Fechar' }, '✕')),
+      { role: 'dialog', 'aria-modal': 'true', 'aria-label': textOf(title) },
+      h('div.modal-head', null, h('h2', null, title), h('button.icon-btn', { onclick: close, 'aria-label': 'Fechar' }, icon('close'))),
       content
     )
   );
