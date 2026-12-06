@@ -376,7 +376,7 @@ function openInviteModal() {
 
 /** Lista de jogadores com o botão de remover (lobby e janela "Jogadores" durante o jogo). */
 function playersList(players) {
-  if (!players.length) return h('div.empty.wait-card', null, mascot(), h('p', { style: { margin: 0 } }, 'Ninguém entrou ainda. Mostre o QR code!'));
+  if (!players.length) return h('div.empty.wait-card', null, mascot('mascot', 'esperando'), h('p', { style: { margin: 0 } }, 'Ninguém entrou ainda. Mostre o QR code!'));
   return h(
     'ul.players',
     null,

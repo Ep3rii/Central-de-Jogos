@@ -79,6 +79,9 @@ export const meta = {
   description: 'Bingo de 75 bolas. O host sorteia, os jogadores marcam as cartelas no celular e o host confere o BINGO!',
   minPlayers: 1,
   maxPlayers: 200,
+  playersLabel: 'Para quantos quiserem',
+  shortDescription: '75 bolas: o host sorteia e cada um marca a cartela no celular.',
+  color: 'sun',
   options: [
     {
       key: 'pattern',

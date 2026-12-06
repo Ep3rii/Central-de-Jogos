@@ -14,7 +14,7 @@
 // caso de erro (o aviso já foi mostrado); o tabuleiro pode marcar a jogada antes (otimista) e
 // desfazer na rejeição. `update` é chamado de novo a cada visão nova.
 import { h, fill, toast as localToast, vibrate as localVibrate, confirmDialog, avatar, modal } from './ui.js';
-import { icon } from './icons.js';
+import { icon, mascot } from './icons.js';
 import { pickerField, getPicker } from './picker.js';
 
 export const MODE_CHOICES = [
@@ -598,8 +598,20 @@ export function createMatchUI(root, api, { createBoard, texts = {} } = {}) {
       const away = table.seats.find((s) => s.index !== mySeat && s.playerId && !s.connected);
       if (away && !table.claimable) turn += ` — ${seatName(away)} desconectou; se não voltar em 5 minutos, você pode reivindicar a vitória.`;
     }
-    card.turnEl.textContent = turn;
+    // Vitória do próprio jogador: mascote "comemorando" ao lado do resultado.
+    const iWon = mySeat !== null && Boolean(table.outcome) && table.outcome.reason !== 'aborted' && table.outcome.winner === mySeat;
+    // Só reescreve quando muda: cada atualização da sala redesenha o cartão, e um mascote novo
+    // repetiria o pulo (e a região "viva" anunciaria o resultado de novo).
+    const sig = `${iWon}|${turn}`;
+    if (card.sig !== sig) {
+      card.sig = sig;
+      if (iWon) {
+        card.winMascot = card.winMascot || mascot('mascot match-win-mascot', 'comemorando');
+        fill(card.turnEl, card.winMascot, h('span', null, turn));
+      } else card.turnEl.textContent = turn;
+    }
     card.turnEl.classList.toggle('result', Boolean(table.outcome));
+    card.turnEl.classList.toggle('won', iWon);
 
     const canMove = role === 'mine' && inProgress(table) && table.turn === mySeat;
     card.board.update(table, {

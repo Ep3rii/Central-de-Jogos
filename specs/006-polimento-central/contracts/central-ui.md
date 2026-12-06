@@ -39,6 +39,14 @@ Sem eles a central usa `playersText(min, max)`, `description` e a cor pela posi�
   [data-model.md › PreferenciaUltimoJogo](../data-model.md).
 - Cartão do jogo: `data-color="sun|orange|cream|mint"`, `.app-game-players` (faixa escrita),
   `.app-game-desc` (descrição curta; descrição completa via `aria-describedby`/`title`).
+- Selecionado: além de `aria-pressed="true"`, um `span.sr-only` " (selecionado)" entra no nome
+  acessível (irmão de `.app-game-name`, que continua só com o nome do jogo).
+- `.app-games[data-size="few|many"]`: `few` com até 4 jogos (cartões largos, 1 coluna abaixo de
+  600 px em retrato); `many` acima disso (grade compacta de 2+ colunas). A garantia de descrição
+  em ≤ 2 linhas (SC-002) vale para `few`, o catálogo atual; em `many` a descrição pode quebrar mais.
+- `.action-hint` na barra só aparece com `#confirm-create` inativo (catálogo vazio).
+- Botões principais inativos (`button.primary:disabled` em todas as telas): fundo e texto neutros
+  (`--disabled-bg`/`--disabled-ink`), `opacity: 1`, contraste ≥ 4,5:1.
 
 ## Entrar na sala
 
@@ -49,12 +57,26 @@ Sem eles a central usa `playersText(min, max)`, `description` e a cor pela posi�
 - `#scan-qr`: `.primary` só na fase `empty`; nas outras, secundário.
 - `details.other-ways` > `summary` "Outras formas de entrar" > formulário com `#room-address`
   (fechado por padrão; aberto quando há erro de endereço).
-- Status `.search-status` mantido (texto e plural da 005).
+- Status `.search-status` mantido (texto e plural da 005). Na fase `empty` sem erro ele fica
+  escondido (o cartão `.join-help` já diz "Nenhuma sala apareceu"); erros continuam no status.
+- Prazo da fase `empty`: `EMPTY_AFTER_MS` = 10 s sem salas (ou erro imediato). O relógio recomeça ao
+  abrir Entrar, ao voltar do segundo plano, em "Atualizar" e em `#search-again`.
+- Sem leitor de QR no aparelho, `details.other-ways` abre sozinho ao chegar em `empty`.
+- No navegador (host Node, fase `browser`) Entrar continua como na 3.2.1: `#join-this-room`, QR e
+  endereço.
 
 ## Mascote
 
 `mascot(cls, pose)` → `img.mascot.pose-<pose>`; `pose` ∈ `padrao | procurando | esperando |
 comemorando`. Animações só com `prefers-reduced-motion: no-preference`.
+
+| Pose | Onde |
+| --- | --- |
+| `procurando` | `.radar` de Entrar (fase `searching`) |
+| `esperando` | host sem jogadores (`.wait-card`), lobby do jogador, cartão de espera de "Jogar também" |
+| `comemorando` | BINGO! confirmado do próprio jogador e anúncio do vencedor no host (Bingo, fora da caixa laranja); `.match-turn.won` > `img.match-win-mascot` para quem venceu a mesa (jogos de turno via `match-ui`, ex.: Jogo da Velha) |
+
+O cartão de mesa terminada no painel do host não mostra o mascote (várias mesas, vários mascotes).
 
 ## Vibração
 

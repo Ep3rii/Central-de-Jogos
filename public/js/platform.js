@@ -74,6 +74,21 @@ export async function listen(plugin, event, cb) {
   }
 }
 
+/**
+ * Vibração curta nas ações principais (toque de confirmação). No app, a WebView só repassa ao
+ * vibrador com a permissão VIBRATE no manifesto; sem suporte (navegador/desktop) nada acontece.
+ * Nunca lança.
+ * @param {number} [ms]
+ */
+export function haptic(ms = 15) {
+  try {
+    const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+    if (nav && typeof nav.vibrate === 'function') nav.vibrate(ms);
+  } catch {
+    /* ignorado */
+  }
+}
+
 /** Nome salvo do usuário (central e jogador compartilham a chave quando na mesma origem). */
 export const NAME_KEY = 'juntaai.name';
 

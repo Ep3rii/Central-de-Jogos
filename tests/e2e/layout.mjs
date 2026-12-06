@@ -5,7 +5,7 @@
 // Fora do `npm test` de propósito (o nome nunca termina em `.test.mjs`). Uso:
 //
 //   npm i --no-save playwright-core        (uma vez; não grava no package.json)
-//   node tests/e2e/layout.mjs [--base http://localhost:8080] [--only central,app,catalog,history,rotation,host,player]
+//   node tests/e2e/layout.mjs [--base http://localhost:8080] [--only central,app,catalog,history,rotation,host,player,polimento]
 //                             [--vp 320x640,740x360] [--timeout 900]
 //
 // Sem `--base`, sobe `node server/index.js --port <porta livre>` com tempo limite (o processo filho
@@ -13,6 +13,11 @@
 // (ignorada pelo git). Saída: 0 = tudo OK, 1 = alguma garantia falhou, 2 = erro de infraestrutura.
 //
 // Alternativa ao `npm i`: `PLAYWRIGHT_CORE=<pasta do pacote playwright-core>` (ex.: cache do npx).
+//
+// Suíte `polimento` (feature 006): specs/006-polimento-central/quickstart.md › Automático e
+// contracts/central-ui.md (SC-002 a SC-006, FR-002, FR-016 e as poses do mascote). Usa viewports
+// próprios (ignora `--vp`); capturas `006-*` de Início/Criar/Entrar em 320×640, 360×740, 412×915 e
+// 740×360 e `006-pose-*` (procurando, esperando, comemorando).
 
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -51,7 +56,7 @@ export const PAGES = {
   player: '/',
 };
 
-const SUITES = ['central', 'app', 'catalog', 'history', 'rotation', 'host', 'player'];
+const SUITES = ['central', 'app', 'catalog', 'history', 'rotation', 'host', 'player', 'polimento'];
 const only = new Set(String(arg('only', SUITES.join(','))).split(',').map((s) => s.trim()).filter(Boolean));
 const viewports = arg('vp')
   ? String(arg('vp'))
@@ -457,8 +462,15 @@ async function loadPlaywright() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function newPage(browser, base, label, vp, { app = false, name = 'Ana', catalogSize = 0 } = {}) {
-  const context = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: vp.width < 800, locale: 'pt-BR' });
+async function newPage(browser, base, label, vp, { app = false, name = 'Ana', catalogSize = 0, rooms = FAKE_ROOMS, reducedMotion = null } = {}) {
+  const context = await browser.newContext({
+    viewport: vp,
+    deviceScaleFactor: 1,
+    hasTouch: true,
+    isMobile: vp.width < 800,
+    locale: 'pt-BR',
+    ...(reducedMotion ? { reducedMotion } : {}),
+  });
   await context.addInitScript((n) => {
     try {
       if (n && !localStorage.getItem('juntaai.name')) localStorage.setItem('juntaai.name', n);
@@ -467,8 +479,8 @@ async function newPage(browser, base, label, vp, { app = false, name = 'Ana', ca
     }
   }, name);
   if (app) {
-    await context.addInitScript(installSimulatedApp, { rooms: FAKE_ROOMS, discoveryDelayMs: 50 });
-    await routeFakeRooms(context);
+    await context.addInitScript(installSimulatedApp, { rooms, discoveryDelayMs: 50 });
+    await routeFakeRooms(context, rooms);
   }
   if (catalogSize) await routeBigCatalog(context, catalogSize);
   const page = await context.newPage();
@@ -551,12 +563,19 @@ async function centralStart(page, label, vp, prefix) {
   await shot(page, prefix);
 }
 
-/** Criar sala: barra fixa com #confirm-create, botão inativo sem jogo, rótulo com o jogo. */
+/**
+ * Criar sala: barra fixa com #confirm-create e rótulo com o jogo. Desde a 3.2.2 (feature 006, FR-001)
+ * sempre há um jogo selecionado ao abrir, então o botão já começa ativo com "Criar sala de <jogo>".
+ */
 async function centralCreate(page, label, vp, prefix) {
   record(`${label}: etapa Criar`, await waitView(page, 'criar'), await view(page));
-  const disabled = await page.locator('#confirm-create').isDisabled();
-  const lbl0 = (await page.locator('#confirm-create').innerText()).trim();
-  record(`${label}: confirmar inativo sem jogo`, disabled && /Escolha um jogo/.test(lbl0), lbl0);
+  const init = await page.evaluate(() => {
+    const sel = Array.from(document.querySelectorAll('.app-game[aria-pressed="true"]'));
+    const name = sel.length ? (sel[0].querySelector('.app-game-name') || sel[0]).textContent.trim() : '';
+    const btn = document.querySelector('#confirm-create');
+    return { count: sel.length, name, label: btn ? btn.innerText.trim() : '', disabled: btn ? btn.disabled : true };
+  });
+  record(`${label}: um jogo selecionado ao abrir e confirmar ativo`, init.count === 1 && !init.disabled && init.label === `Criar sala de ${init.name}`, `${init.count} selecionado(s), "${init.label}"`);
   await pickGame(page, 'Jogo da Velha');
   await pickGame(page, 'Bingo');
   const pressed = await page.locator('.app-game[aria-pressed="true"]').count();
@@ -1402,10 +1421,725 @@ async function qrFlow(browser, base, vp) {
   }
 }
 
+// ---------- feature 006: polimento da central (quickstart.md › Automático) ----------
+
+/** Viewports da 006: Início (SC-004) em retrato, mais o tablet em pé; descrições (SC-002) a 320/360/412; Entrar a 360×740. */
+export const VP_006 = {
+  inicio: [
+    { width: 360, height: 740 },
+    { width: 412, height: 915 },
+    { width: 800, height: 1280 }, // tablet em pé (além do SC-004): mesma regra de vazio
+  ],
+  criar: [
+    { width: 320, height: 640 },
+    { width: 360, height: 740 },
+    { width: 412, height: 915 },
+  ],
+  entrar: { width: 360, height: 740 },
+};
+
+/** Prazo do SC-003: sem salas, o QR vira a ação principal em até 12 s. */
+const EMPTY_DEADLINE_MS = 12000;
+
+/**
+ * SC-004: centro vertical dos dois botões do Início (fração da altura) e o maior vazio contínuo na
+ * vertical, contando as bordas da tela. Conteúdo = botões, campos, imagens/SVG e elementos com texto
+ * próprio, visíveis e dentro da janela (página no topo).
+ */
+export async function homeLayout(page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return page.evaluate(() => {
+    const vh = window.innerHeight;
+    const vw = document.documentElement.clientWidth;
+    const visible = (n) => {
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+      const r = n.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+    };
+    const centers = ['#create-room', '#join-room'].map((s) => {
+      const n = document.querySelector(s);
+      if (!n || !visible(n)) return null;
+      const r = n.getBoundingClientRect();
+      return (r.top + r.height / 2) / vh;
+    });
+    const spans = [];
+    for (const n of document.body.querySelectorAll('*')) {
+      const tag = n.tagName.toLowerCase();
+      const own = Array.from(n.childNodes).some((c) => c.nodeType === 3 && c.textContent.trim());
+      const media = ['button', 'input', 'textarea', 'select', 'img', 'svg', 'canvas', 'video'].includes(tag);
+      if (!own && !media) continue;
+      if (n.closest('svg') && tag !== 'svg') continue;
+      if (!visible(n)) continue;
+      const r = n.getBoundingClientRect();
+      spans.push([Math.max(0, r.top), Math.min(vh, r.bottom)]);
+    }
+    spans.sort((a, b) => a[0] - b[0]);
+    let cursor = 0;
+    let gap = 0;
+    let at = 0;
+    for (const [t, b] of spans) {
+      if (t - cursor > gap) {
+        gap = t - cursor;
+        at = cursor;
+      }
+      cursor = Math.max(cursor, b);
+    }
+    if (vh - cursor > gap) {
+      gap = vh - cursor;
+      at = cursor;
+    }
+    return { centers, gap, gapRatio: gap / vh, gapAt: Math.round(at), vh };
+  });
+}
+
+/**
+ * SC-005: contraste do texto de um botão contra o fundo do próprio botão, com a opacidade de grupo
+ * dos ancestrais e o fundo da página (tela branca no fim). Fundos em gradiente: pior caso entre as
+ * cores do gradiente. Resultado: { ratio, detail }.
+ */
+export async function buttonContrast(locator) {
+  return locator.first().evaluate((el) => {
+    const parse = (str) => {
+      const m = String(str).match(/rgba?\(([^)]+)\)/);
+      if (!m) return null;
+      const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    };
+    const gradientStops = (img) => (String(img).match(/rgba?\([^)]+\)/g) || []).map(parse).filter(Boolean);
+    // Premultiplicado: { r, g, b, a } com r,g,b já multiplicados por a.
+    const pre = (c) => ({ r: c.r * c.a, g: c.g * c.a, b: c.b * c.a, a: c.a });
+    const over = (src, dst) => ({ r: src.r + (1 - src.a) * dst.r, g: src.g + (1 - src.a) * dst.g, b: src.b + (1 - src.a) * dst.b, a: src.a + (1 - src.a) * dst.a });
+    const scale = (c, o) => ({ r: c.r * o, g: c.g * o, b: c.b * o, a: c.a * o });
+    const chain = [];
+    for (let n = el; n; n = n.parentElement) chain.push(n);
+    // Cada nível pode ter várias cores de fundo (gradiente): combina todas e fica com o pior caso.
+    const bgOptions = chain.map((n) => {
+      const cs = getComputedStyle(n);
+      const opts = [];
+      const base = parse(cs.backgroundColor) || { r: 0, g: 0, b: 0, a: 0 };
+      const stops = cs.backgroundImage && cs.backgroundImage !== 'none' ? gradientStops(cs.backgroundImage) : [];
+      if (stops.length) for (const s of stops) opts.push(over(pre(s), pre(base)));
+      else opts.push(pre(base));
+      return { opts, opacity: Number(cs.opacity) };
+    });
+    const text = parse(getComputedStyle(el).color);
+    const lum = (c) => {
+      const f = (v) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+    };
+    const render = (leaf, picks) => {
+      // Do botão até a raiz: grupo(i) = opacidade_i × (conteúdo sobre o fundo_i).
+      let g = leaf;
+      for (let i = 0; i < chain.length; i++) g = scale(over(g, picks[i]), bgOptions[i].opacity);
+      return over(g, { r: 255, g: 255, b: 255, a: 1 });
+    };
+    // Combinações: só o próprio botão e o primeiro ancestral opaco podem ter gradiente relevante;
+    // para limitar, varia cada nível isoladamente mantendo a primeira opção dos demais.
+    const firstPicks = bgOptions.map((b) => b.opts[0]);
+    let worst = Infinity;
+    let worstDetail = '';
+    const tryPicks = (picks) => {
+      const fg = render(pre(text), picks);
+      const bg = render({ r: 0, g: 0, b: 0, a: 0 }, picks);
+      const l1 = lum(fg);
+      const l2 = lum(bg);
+      const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      if (ratio < worst) {
+        worst = ratio;
+        const hex = (c) => `rgb(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)})`;
+        worstDetail = `texto ${hex(fg)} sobre ${hex(bg)}`;
+      }
+    };
+    tryPicks(firstPicks);
+    bgOptions.forEach((b, i) => {
+      for (let k = 1; k < b.opts.length; k++) tryPicks(firstPicks.map((p, j) => (j === i ? b.opts[k] : p)));
+    });
+    const cs = getComputedStyle(el);
+    return { ratio: worst, detail: `${worst.toFixed(2)}:1 (${worstDetail}; opacity ${cs.opacity}, disabled ${el.disabled})` };
+  });
+}
+
+/** SC-002: cada `.app-game-desc` em ≤ 2 linhas, sem reticências e sem texto escondido. */
+async function checkGameDescs(page) {
+  return page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('.app-game'));
+    if (!cards.length) return { pass: false, detail: 'sem cartões' };
+    const bad = [];
+    const info = [];
+    for (const card of cards) {
+      const name = (card.querySelector('.app-game-name') || card).textContent.trim().slice(0, 20);
+      const d = card.querySelector('.app-game-desc');
+      if (!d) {
+        bad.push(`${name}: sem .app-game-desc`);
+        continue;
+      }
+      const cs = getComputedStyle(d);
+      let lh = parseFloat(cs.lineHeight);
+      if (!lh) lh = parseFloat(cs.fontSize) * 1.2;
+      const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const lines = Math.round((d.scrollHeight - pad) / lh);
+      const clipped = d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1;
+      const ellipsis = /…|\.\.\.$/.test(d.textContent.trim()) || (cs.textOverflow === 'ellipsis' && clipped) || (cs.webkitLineClamp && cs.webkitLineClamp !== 'none' && clipped);
+      info.push(`${name}=${lines}`);
+      if (lines > 2) bad.push(`${name}: ${lines} linhas`);
+      if (clipped) bad.push(`${name}: texto cortado`);
+      if (ellipsis) bad.push(`${name}: reticências`);
+    }
+    return { pass: !bad.length, detail: bad.length ? bad.join('; ') : `linhas ${info.join(', ')}` };
+  });
+}
+
+/** SC-006: quantos botões `.primary` estão visíveis na janela agora (página no topo). */
+async function visiblePrimaries(page) {
+  return page.evaluate(() => {
+    const vh = window.innerHeight;
+    const list = [];
+    for (const n of document.querySelectorAll('button.primary, .btn.primary')) {
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+      if (n.closest('[hidden], details:not([open]) > :not(summary)')) continue;
+      const r = n.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom <= 0 || r.top >= vh) continue;
+      list.push(`${n.id ? `#${n.id}` : ''}"${n.textContent.trim().slice(0, 20)}"`);
+    }
+    return list;
+  });
+}
+
+/** Abre Entrar (app simulado) e devolve o instante do clique. */
+async function openJoin(page, base) {
+  await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#join-room', { timeout: 5000 });
+  const t0 = Date.now();
+  await page.click('#join-room');
+  await waitView(page, 'entrar');
+  return t0;
+}
+
+async function polimentoBase(browser, base) {
+  // Início com nome: botões na metade de baixo, sem vazio grande e selo da rede local.
+  for (const vp of VP_006.inicio) {
+    const label = `006 início ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await page.goto(`${base}${PAGES.central}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#create-room', { timeout: 5000 }).catch(() => {});
+      const h = await homeLayout(page);
+      const ok = h.centers.every((c) => c !== null && c > 0.5);
+      record(`${label}: centro dos botões abaixo de 50% (SC-004)`, ok, h.centers.map((c) => (c === null ? 'invisível' : `${Math.round(c * 100)}%`)).join(' / '));
+      record(`${label}: maior vazio contínuo ≤ 25% (SC-004)`, h.gapRatio <= 0.25, `${Math.round(h.gap)}px a partir de ${h.gapAt}px (${Math.round(h.gapRatio * 100)}% de ${h.vh}px)`);
+      const badge = page.locator('.net-badge');
+      const b = (await badge.count()) ? await checkVisibleWithoutScroll(page, badge) : { pass: false, detail: 'ausente' };
+      record(`${label}: selo .net-badge visível`, b.pass, b.detail);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Início sem nome: botões inativos com texto legível (SC-005).
+  for (const vp of VP_006.inicio) {
+    const label = `006 início sem nome ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { name: '' });
+    try {
+      await page.goto(`${base}${PAGES.central}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#create-room', { timeout: 5000 }).catch(() => {});
+      for (const sel of ['#create-room', '#join-room']) {
+        const loc = page.locator(sel);
+        if (!(await loc.count())) {
+          record(`${label}: ${sel} inativo com contraste ≥ 4,5:1 (SC-005)`, false, 'ausente');
+          continue;
+        }
+        const disabled = await loc.isDisabled();
+        const c = await buttonContrast(loc);
+        record(`${label}: ${sel} inativo com contraste ≥ 4,5:1 (SC-005)`, disabled && c.ratio >= 4.5, c.detail);
+      }
+      await shot(page, `006-inicio-sem-nome-${vpName(vp)}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Criar (app simulado, com "Nome da sala"): seleção inicial, ordem, descrições e jogadores.
+  for (const vp of VP_006.criar) {
+    const label = `006 criar ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true });
+    try {
+      await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#create-room', { timeout: 5000 });
+      await page.click('#create-room');
+      await waitView(page, 'criar');
+      await page.waitForSelector('.app-game', { timeout: 3000 }).catch(() => {});
+      const pressed = await page.locator('.app-game[aria-pressed="true"]').count();
+      record(`${label}: um jogo selecionado ao abrir (FR-001)`, pressed === 1, `${pressed} selecionado(s)`);
+      const order = await page.evaluate(() => {
+        const g = document.querySelector('.app-games');
+        const n = document.querySelector('#room-name');
+        if (!g || !n) return { pass: false, detail: `${g ? '' : '.app-games '}${n ? '' : '#room-name '}ausente` };
+        const before = Boolean(g.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const gt = g.getBoundingClientRect().top;
+        const nt = n.getBoundingClientRect().top;
+        return { pass: before && gt < nt, detail: `grade no topo ${Math.round(gt)}px, nome ${Math.round(nt)}px, ordem no DOM ${before ? 'grade → nome' : 'nome → grade'}` };
+      });
+      record(`${label}: grade antes de #room-name (FR-003)`, order.pass, order.detail);
+      const d = await checkGameDescs(page);
+      record(`${label}: descrições em ≤ 2 linhas sem reticências (SC-002)`, d.pass, d.detail);
+      const velha = page.locator('.app-game', { has: page.locator('.app-game-name', { hasText: /^Jogo da Velha$/ }) });
+      if (await velha.count()) {
+        const text = (await velha.first().innerText()).replace(/\s+/g, ' ').trim();
+        record(`${label}: Jogo da Velha sem "1+ jogadores" (SC-002)`, !/1\s*\+\s*jogador/i.test(text), text.slice(0, 80));
+      } else {
+        record(`${label}: Jogo da Velha sem "1+ jogadores" (SC-002)`, false, 'cartão ausente');
+      }
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Entrar sem salas (app simulado): radar → QR principal em ≤ 12 s; no máximo 1 ação principal.
+  {
+    const vp = VP_006.entrar;
+    const label = `006 entrar sem salas ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true, rooms: [] });
+    try {
+      const t0 = await openJoin(page, base);
+      const start = await page.evaluate(() => {
+        const s = document.querySelector('#salas');
+        const r = document.querySelector('#salas .radar');
+        const vis = r && r.getBoundingClientRect().height > 0 && getComputedStyle(r).visibility !== 'hidden';
+        return { phase: s ? s.dataset.phase || '' : 'sem #salas', radar: Boolean(vis) };
+      });
+      record(`${label}: começa em "searching" com .radar visível (FR-009)`, start.phase === 'searching' && start.radar, JSON.stringify(start));
+      let p = await visiblePrimaries(page);
+      record(`${label}: no máximo 1 ação principal na busca (SC-006)`, p.length <= 1, p.join(', ') || 'nenhuma');
+      const reached = await page
+        .waitForFunction(() => {
+          const s = document.querySelector('#salas');
+          const q = document.querySelector('#scan-qr');
+          return s && s.dataset.phase === 'empty' && q && q.classList.contains('primary');
+        }, null, { timeout: Math.max(0, EMPTY_DEADLINE_MS - (Date.now() - t0)), polling: 200 })
+        .then(
+          () => true,
+          () => false
+        );
+      const elapsed = Date.now() - t0;
+      const st = await page.evaluate(() => ({ phase: (document.querySelector('#salas') || {}).dataset?.phase || '', qr: Boolean(document.querySelector('#scan-qr')), qrPrimary: Boolean(document.querySelector('#scan-qr.primary')) }));
+      record(`${label}: "empty" com #scan-qr.primary em ≤ 12 s (SC-003)`, reached, `${(elapsed / 1000).toFixed(1)} s; ${JSON.stringify(st)}`);
+      p = await visiblePrimaries(page);
+      record(`${label}: no máximo 1 ação principal sem salas (SC-006)`, p.length <= 1, p.join(', ') || 'nenhuma');
+      const o = await checkNoHorizontalOverflow(page);
+      record(`${label}: sem estouro horizontal`, o.pass, o.detail);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Entrar com salas: lista em destaque, QR secundário.
+  {
+    const vp = VP_006.entrar;
+    const label = `006 entrar com salas ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true });
+    try {
+      await openJoin(page, base);
+      await page.locator('.room-card').first().waitFor({ timeout: 6000 }).catch(() => {});
+      await page.waitForFunction(() => (document.querySelector('#salas') || {}).dataset?.phase === 'found', null, { timeout: 3000 }).catch(() => {});
+      const st = await page.evaluate(() => {
+        const s = document.querySelector('#salas');
+        const list = document.querySelector('#salas .rooms-list');
+        const lr = list && list.getBoundingClientRect();
+        const q = document.querySelector('#scan-qr');
+        return {
+          phase: s ? s.dataset.phase || '' : 'sem #salas',
+          list: Boolean(lr && lr.height > 0 && lr.top < window.innerHeight),
+          cards: document.querySelectorAll('.room-card').length,
+          qr: Boolean(q),
+          qrPrimary: Boolean(q && q.classList.contains('primary')),
+        };
+      });
+      record(`${label}: "found" com .rooms-list visível (FR-011)`, st.phase === 'found' && st.list && st.cards > 0, JSON.stringify(st));
+      record(`${label}: #scan-qr secundário (FR-011)`, st.qr && !st.qrPrimary, JSON.stringify({ qr: st.qr, qrPrimary: st.qrPrimary }));
+      const p = await visiblePrimaries(page);
+      record(`${label}: no máximo 1 ação principal (SC-006)`, p.length <= 1, p.join(', ') || 'nenhuma');
+    } finally {
+      await context.close();
+    }
+  }
+
+  // "Reduzir movimento": nenhuma animação rodando no radar (FR-016).
+  {
+    const vp = VP_006.entrar;
+    const label = `006 entrar reduzir movimento ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true, rooms: [], reducedMotion: 'reduce' });
+    try {
+      await openJoin(page, base);
+      await sleep(300);
+      const r = await page.evaluate(() => {
+        const radar = document.querySelector('.radar');
+        if (!radar) return { pass: false, detail: '.radar ausente' };
+        const running = radar.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+        const named = [];
+        for (const n of [radar, ...radar.querySelectorAll('*')]) {
+          for (const pseudo of [null, '::before', '::after']) {
+            const cs = getComputedStyle(n, pseudo);
+            if (cs.animationName && cs.animationName !== 'none' && cs.animationPlayState !== 'paused' && parseFloat(cs.animationDuration) > 0.01) named.push(`${n.tagName.toLowerCase()}${pseudo || ''}:${cs.animationName}`);
+          }
+        }
+        return { pass: !running.length && !named.length, detail: `${running.length} animação(ões) rodando${named.length ? `; ${named.slice(0, 3).join(', ')}` : ''}` };
+      });
+      record(`${label}: radar sem animação (FR-016)`, r.pass, r.detail);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+/** Viewports das capturas da 006 (T018): três retratos e a paisagem baixa de referência. */
+export const VP_006_SHOTS = [
+  { width: 320, height: 640 },
+  { width: 360, height: 740 },
+  { width: 412, height: 915 },
+  { width: 740, height: 360 },
+  { width: 568, height: 320 },
+];
+
+/** Animações rodando em `sel` (e dentro dele). */
+const runningAnimations = (page, sel) =>
+  page.evaluate((s) => {
+    const out = [];
+    for (const n of document.querySelectorAll(s)) for (const a of n.getAnimations({ subtree: true })) if (a.playState === 'running') out.push(a.animationName || a.constructor.name);
+    return out;
+  }, sel);
+
+/** Início, Criar e Entrar (buscando, sem salas e com salas) nos 4 viewports, com as garantias da 005. */
+async function polimentoCapturas(browser, base) {
+  for (const vp of VP_006_SHOTS) {
+    const v = vpName(vp);
+    {
+      const label = `006 capturas ${v}`;
+      const { context, page } = await newPage(browser, base, label, vp, { app: true });
+      try {
+        await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#create-room', { timeout: 5000 });
+        await commonChecks(page, `${label} início`, vp);
+        for (const sel of ['#create-room', '#join-room', '.net-badge']) {
+          const r = await checkVisibleWithoutScroll(page, sel);
+          record(`${label} início: ${sel} visível sem rolar`, r.pass, r.detail);
+        }
+        await shot(page, `006-inicio-${v}`);
+        await page.click('#create-room');
+        await waitView(page, 'criar');
+        await page.waitForSelector('.app-game', { timeout: 3000 }).catch(() => {});
+        await commonChecks(page, `${label} criar`, vp);
+        const c = await checkVisibleWithoutScroll(page, '#confirm-create');
+        record(`${label} criar: #confirm-create visível sem rolar`, c.pass, c.detail);
+        const size = await page.locator('.app-games').getAttribute('data-size');
+        record(`${label} criar: catálogo real em data-size="few"`, size === 'few', String(size));
+        const t = await checkTapTargets(page, '.central');
+        record(`${label} criar: alvos de toque ≥ 44px`, t.pass, t.detail);
+        await shot(page, `006-criar-${v}`);
+        await page.click('.screen-back');
+        await waitView(page, 'inicio');
+        await page.click('#join-room');
+        await waitView(page, 'entrar');
+        await page.locator('.room-card').first().waitFor({ timeout: 6000 }).catch(() => {});
+        await page.waitForFunction(() => (document.querySelector('#salas') || {}).dataset?.phase === 'found', null, { timeout: 3000 }).catch(() => {});
+        await sleep(400); // entrada suave da lista
+        await commonChecks(page, `${label} entrar com salas`, vp);
+        const p = await visiblePrimaries(page);
+        record(`${label} entrar com salas: no máximo 1 ação principal`, p.length <= 1, p.join(', ') || 'nenhuma');
+        const tt = await checkTapTargets(page, '.central');
+        record(`${label} entrar com salas: alvos de toque ≥ 44px`, tt.pass, tt.detail);
+        await shot(page, `006-entrar-salas-${v}`);
+      } finally {
+        await context.close();
+      }
+    }
+    {
+      const label = `006 capturas ${v} entrar sem salas`;
+      const { context, page } = await newPage(browser, base, label, vp, { app: true, rooms: [] });
+      try {
+        const t0 = await openJoin(page, base);
+        const phase = await page.evaluate(() => (document.querySelector('#salas') || {}).dataset?.phase || '');
+        record(`${label}: começa em "searching"`, phase === 'searching', phase);
+        await commonChecks(page, `${label} (busca)`, vp);
+        const r = await checkVisibleWithoutScroll(page, '#salas .radar');
+        record(`${label}: radar visível sem rolar`, r.pass, r.detail);
+        await sleep(500); // entrada suave do radar terminada (a busca segue em "searching")
+        await shot(page, `006-entrar-buscando-${v}`);
+        await shot(page, `006-pose-procurando-${v}`);
+        const reached = await page
+          .waitForFunction(() => (document.querySelector('#salas') || {}).dataset?.phase === 'empty' && document.querySelector('#scan-qr.primary'), null, { timeout: Math.max(0, EMPTY_DEADLINE_MS - (Date.now() - t0)), polling: 200 })
+          .then(
+            () => true,
+            () => false
+          );
+        record(`${label}: "empty" com QR principal em ≤ 12 s`, reached, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+        await sleep(400); // fim da entrada suave da fase (0,28 s) antes das medidas e da captura
+        await commonChecks(page, `${label} (vazio)`, vp);
+        const p = await visiblePrimaries(page);
+        record(`${label}: no máximo 1 ação principal`, p.length <= 1, p.join(', ') || 'nenhuma');
+        const q = await checkVisibleWithoutScroll(page, '#scan-qr');
+        record(`${label}: #scan-qr visível sem rolar`, q.pass, q.detail);
+        const t = await checkTapTargets(page, '.central');
+        record(`${label}: alvos de toque ≥ 44px`, t.pass, t.detail);
+        await shot(page, `006-entrar-vazio-${v}`);
+        // "Outras formas de entrar": fechado por padrão; abre e mostra o campo de endereço.
+        const closed = await page.evaluate(() => {
+          const d = document.querySelector('details.other-ways');
+          return d ? { has: true, open: d.open, field: Boolean(d.querySelector('#room-address')) } : { has: false };
+        });
+        record(`${label}: "Outras formas de entrar" com #room-address`, closed.has && closed.field, JSON.stringify(closed));
+        if (closed.has) {
+          if (!closed.open) await page.locator('details.other-ways > summary').click();
+          await sleep(150);
+          const f = await checkVisibleWithoutScroll(page, '#room-address').catch(() => ({ pass: false, detail: 'erro' }));
+          const op = await page.evaluate(() => document.querySelector('details.other-ways').open);
+          record(`${label}: "Outras formas de entrar" abre`, op, `aberto=${op}; campo ${f.detail}`);
+          const po = await visiblePrimaries(page);
+          record(`${label}: com "Outras formas de entrar" aberto, no máximo 1 ação principal`, po.length <= 1, po.join(', ') || 'nenhuma');
+          await shot(page, `006-entrar-outras-formas-${v}`);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  }
+}
+
+/** FR-002: o jogo confirmado volta selecionado na próxima vez (app simulado; host.html trocado por uma página vazia). */
+async function polimentoLembrado(browser, base) {
+  const vp = { width: 360, height: 740 };
+  const label = `006 jogo lembrado ${vpName(vp)}`;
+  const { context, page } = await newPage(browser, base, label, vp, { app: true });
+  try {
+    await context.route(/\/host\.html(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>host</title><p>host</p>' }));
+    await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#create-room', { timeout: 5000 });
+    const before = await page.evaluate(() => localStorage.getItem('juntaai.lastGame'));
+    await page.click('#create-room');
+    await waitView(page, 'criar');
+    await pickGame(page, 'Jogo da Velha');
+    await pickGame(page, 'Bingo');
+    await pickGame(page, 'Jogo da Velha');
+    const mid = await page.evaluate(() => localStorage.getItem('juntaai.lastGame'));
+    record(`${label}: tocar na grade não grava a preferência`, mid === before, `antes ${before}, depois ${mid}`);
+    await Promise.all([page.waitForURL(/\/host\.html\?/, { timeout: 5000 }), page.click('#confirm-create')]);
+    const u = new URL(page.url());
+    const saved = await page.evaluate(() => localStorage.getItem('juntaai.lastGame'));
+    record(`${label}: confirmar grava "velha" e abre o host`, saved === 'velha' && u.searchParams.get('game') === 'velha', `${saved}; ${u.pathname}${u.search}`);
+    await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#create-room', { timeout: 5000 });
+    await page.click('#create-room');
+    await waitView(page, 'criar');
+    const st = await page.evaluate(() => {
+      const sel = Array.from(document.querySelectorAll('.app-game[aria-pressed="true"]')).map((n) => n.querySelector('.app-game-name').textContent.trim());
+      return { sel, label: document.querySelector('#confirm-create').innerText.trim() };
+    });
+    record(`${label}: Jogo da Velha selecionado na volta (1 toque para criar)`, st.sel.length === 1 && st.sel[0] === 'Jogo da Velha' && st.label === 'Criar sala de Jogo da Velha', JSON.stringify(st));
+    // Jogo lembrado que saiu do catálogo: cai no primeiro sem erro.
+    await page.evaluate(() => localStorage.setItem('juntaai.lastGame', 'jogo-que-nao-existe'));
+    // Sai da central antes: recarregar a mesma URL reabriria Criar pelo history.state (de propósito).
+    await page.goto('about:blank');
+    await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#create-room', { timeout: 5000 });
+    await page.click('#create-room');
+    await waitView(page, 'criar');
+    const n = await page.locator('.app-game[aria-pressed="true"]').count();
+    record(`${label}: jogo lembrado inexistente → um jogo selecionado`, n === 1, `${n}`);
+    await shot(page, `006-criar-lembrado-${vpName(vp)}`);
+  } finally {
+    await context.close();
+  }
+}
+
+/** Catálogo grande: a grade passa para data-size="many" (cartões compactos). */
+async function polimentoCatalogoGrande(browser, base) {
+  const vp = { width: 360, height: 740 };
+  const label = `006 catálogo-12 ${vpName(vp)}`;
+  const { context, page } = await newPage(browser, base, label, vp, { app: true, catalogSize: 12 });
+  try {
+    await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#create-room', { timeout: 5000 });
+    await page.click('#create-room');
+    await waitView(page, 'criar');
+    const size = await page.locator('.app-games').getAttribute('data-size');
+    record(`${label}: grade em data-size="many"`, size === 'many', String(size));
+    const n = await page.locator('.app-game[aria-pressed="true"]').count();
+    record(`${label}: um jogo selecionado`, n === 1, `${n}`);
+    const o = await checkNoHorizontalOverflow(page);
+    record(`${label}: sem estouro horizontal`, o.pass, o.detail);
+    await shot(page, `006-criar-catalogo-12-${vpName(vp)}`);
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Poses do mascote (US4): "esperando" no host sem jogadores e no lobby do jogador; "comemorando" para
+ * quem vence a mesa do Jogo da Velha (e não para quem perde). Host em 1280×800 (lado a lado); jogador
+ * em 360×740 e depois 740×360.
+ */
+async function polimentoPoses(browser, base) {
+  const hostVp = { width: 1280, height: 800 };
+  const plVp = { width: 360, height: 740 };
+  const h = await newPage(browser, base, '006 poses host', hostVp);
+  const p = await newPage(browser, base, '006 poses jogador', plVp, { name: 'Bia' });
+  const page = h.page;
+  const pl = p.page;
+  try {
+    await page.goto(`${base}${PAGES.host}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.game-card, .host-game', { timeout: 8000 });
+    await endAnyGame(page);
+    for (let i = 0; i < 20 && (await page.locator('.kick-btn').count()); i++) {
+      await page.locator('.kick-btn').first().click();
+      await page.locator('.confirm-actions button.danger').last().click();
+      await sleep(250);
+    }
+    await page.waitForSelector('.wait-card .mascot', { timeout: 3000 }).catch(() => {});
+    let pose = await page.evaluate(() => Boolean(document.querySelector('.wait-card .mascot.pose-esperando')));
+    record('006 pose esperando: host sem jogadores', pose);
+    await shot(page, '006-pose-esperando-host-1280x800');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await sleep(200);
+    await page.locator('.wait-card').first().scrollIntoViewIfNeeded().catch(() => {});
+    await shot(page, '006-pose-esperando-host-360x740');
+    await page.setViewportSize(hostVp);
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // Jogador entra e espera o host escolher o jogo.
+    await pl.goto(`${base}${PAGES.player}`, { waitUntil: 'domcontentloaded' });
+    const nameIn = pl.locator('form input').first();
+    await nameIn.waitFor({ timeout: 5000 });
+    if (!(await nameIn.inputValue())) await nameIn.fill('Bia');
+    await pl.getByRole('button', { name: /Entrar na sala/ }).click();
+    await pl.waitForSelector('.wait-card .mascot', { timeout: 5000 }).catch(() => {});
+    pose = await pl.evaluate(() => Boolean(document.querySelector('.wait-card .mascot.pose-esperando')));
+    record('006 pose esperando: jogador no lobby', pose);
+    await shot(pl, '006-pose-esperando-jogador-360x740');
+    await pl.setViewportSize({ width: 740, height: 360 });
+    await sleep(250);
+    await commonChecks(pl, '006 pose esperando jogador 740x360', { width: 740, height: 360 });
+    await shot(pl, '006-pose-esperando-jogador-740x360');
+    await pl.setViewportSize(plVp);
+
+    // Jogo da Velha: host joga também; Bia vence (Bia 0,1,2; host 3,4,8 — sem linha para o host).
+    await page.locator('.game-card', { hasText: 'Jogo da Velha' }).first().click();
+    await page.waitForSelector('.modal', { timeout: 3000 });
+    await page.locator('.modal button[type=submit]').click();
+    await page.waitForSelector('.host-game', { timeout: 5000 });
+    await page.locator('.gamebar button', { hasText: /Jogar também/ }).or(page.locator('.gamebar button[aria-label="Jogar também"]')).first().click();
+    await page.waitForSelector('.modal input', { timeout: 3000 });
+    await page.locator('.modal button[type=submit]').click();
+    await page.waitForFunction(() => document.querySelector('.host-split.playing'), null, { timeout: 5000 });
+    await sleep(600);
+    await page.locator('.host-pane').getByRole('button', { name: 'Começar rodada' }).click();
+    await page.waitForSelector('.host-play-pane .velha-board', { timeout: 5000 });
+    await pl.waitForSelector('.velha-board', { timeout: 5000 });
+    const plan = { host: [3, 4, 8], pl: [0, 1, 2] };
+    const sides = { host: { pg: page, sel: '.host-play-pane .velha-cell' }, pl: { pg: pl, sel: '.velha-cell' } };
+    let moves = 0;
+    for (let guard = 0; guard < 60 && moves < 6; guard++) {
+      let moved = false;
+      for (const k of ['host', 'pl']) {
+        const { pg, sel } = sides[k];
+        if (!plan[k].length) continue;
+        const cell = pg.locator(`${sel}[data-cell="${plan[k][0]}"]:not([disabled])`);
+        if (await cell.count()) {
+          await cell.first().click();
+          plan[k].shift();
+          moves++;
+          moved = true;
+          await sleep(350);
+          break;
+        }
+      }
+      if (!moved) await sleep(200);
+      if (await pl.locator('.match-turn.won').count()) break;
+    }
+    await pl.waitForSelector('.match-turn.won', { timeout: 4000 }).catch(() => {});
+    pose = await pl.evaluate(() => Boolean(document.querySelector('.match-turn.won .match-win-mascot.pose-comemorando')));
+    record('006 pose comemorando: vencedor da mesa (Jogo da Velha)', pose, `${moves} jogadas`);
+    const lost = await page.evaluate(() => Boolean(document.querySelector('.host-play-pane .match-win-mascot')));
+    record('006 pose comemorando: quem perde não comemora', !lost);
+    let r = await checkNoHorizontalOverflow(pl);
+    record('006 pose comemorando 360x740: sem estouro horizontal', r.pass, r.detail);
+    await pl.waitForFunction(() => !document.querySelector('.toasts > *'), null, { timeout: 8000 }).catch(() => {});
+    await pl.evaluate(() => {
+      const n = document.querySelector('.match-turn.won');
+      if (n) n.scrollIntoView({ block: 'center' });
+    });
+    await sleep(700); // pulo do mascote (0,56 s) terminado
+    await shot(pl, '006-pose-comemorando-360x740');
+    await pl.setViewportSize({ width: 740, height: 360 });
+    // O aviso temporário da vitória some sozinho; não é uma barra fixa.
+    await pl.waitForFunction(() => !document.querySelector('.toasts > *'), null, { timeout: 8000 }).catch(() => {});
+    await pl.evaluate(() => window.scrollTo(0, 0));
+    await sleep(300);
+    r = await checkTogether(pl, '.velha-board', '.match-status');
+    record('006 pose comemorando 740x360: tabuleiro e status juntos', r.pass, r.detail);
+    await commonChecks(pl, '006 pose comemorando 740x360', { width: 740, height: 360 });
+    await shot(pl, '006-pose-comemorando-740x360');
+    await shot(page, '006-pose-comemorando-host-1280x800');
+
+    // Limpeza: parar de jogar e encerrar o jogo.
+    await page.locator('.gamebar button', { hasText: /Jogando/ }).or(page.locator('.gamebar button[aria-label^="Jogando"]')).first().click();
+    await page.locator('.confirm-actions button').last().click();
+    await sleep(300);
+    await endAnyGame(page);
+  } finally {
+    await p.context.close();
+    await h.context.close();
+  }
+}
+
+/** FR-016: com "reduzir movimento" nenhum mascote anima (Início e espera no host); sem ele, anima. */
+async function polimentoMascoteMovimento(browser, base) {
+  const vp = { width: 360, height: 740 };
+  for (const rm of ['reduce', 'no-preference']) {
+    const label = `006 mascote ${rm === 'reduce' ? 'reduzir movimento' : 'com movimento'} ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { reducedMotion: rm });
+    try {
+      await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.hero-mascot', { timeout: 5000 }).catch(() => {});
+      await sleep(200);
+      const hero = await runningAnimations(page, '.hero-mascot');
+      await page.goto(`${base}${PAGES.host}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.game-card, .host-game', { timeout: 8000 }).catch(() => {});
+      await sleep(200);
+      const wait = await runningAnimations(page, '.wait-card .mascot');
+      const hasWait = await page.locator('.wait-card .mascot').count();
+      if (rm === 'reduce') {
+        record(`${label}: Início sem animação no mascote`, !hero.length, hero.join(', ') || 'nenhuma');
+        record(`${label}: espera no host sem animação no mascote`, !wait.length, `${hasWait} mascote(s); ${wait.join(', ') || 'nenhuma'}`);
+      } else {
+        record(`${label}: Início com o mascote animado`, hero.length > 0, hero.join(', ') || 'nenhuma');
+        if (hasWait) record(`${label}: espera no host com o mascote animado`, wait.length > 0, wait.join(', ') || 'nenhuma');
+      }
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+async function polimento(browser, base) {
+  for (const step of [polimentoBase, polimentoCapturas, polimentoLembrado, polimentoCatalogoGrande, polimentoMascoteMovimento, polimentoPoses]) {
+    try {
+      await step(browser, base);
+    } catch (err) {
+      record(`polimento ${step.name}: execução`, false, err.message.split('\n')[0]);
+    }
+  }
+}
+
+suites.polimento = polimento;
+
 // ---------- execução ----------
 
 /** Suítes que rodam uma vez só (viewport próprio). */
-const ONCE = new Set(['catalog', 'history', 'rotation']);
+const ONCE = new Set(['catalog', 'history', 'rotation', 'polimento']);
 
 async function main() {
   const watchdog = setTimeout(() => {

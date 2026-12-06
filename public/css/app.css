@@ -53,6 +53,19 @@
   --radius: 20px;
   --shadow: 0 10px 28px rgba(4, 7, 16, 0.4);
   --tap: 48px;
+  /* cor por jogo (spec 006): só cores da paleta; "mint" = --ok. As versões suaves são rgba
+     pré-calculado (sem color-mix, que WebViews antigas ignoram) para o fundo do bloco da arte. */
+  --tint-sun: #ffc24a;
+  --tint-orange: #ff6a3d;
+  --tint-cream: #f4f1ea;
+  --tint-mint: #3ccf91;
+  --tint-sun-soft: rgba(255, 194, 74, 0.16);
+  --tint-orange-soft: rgba(255, 106, 61, 0.16);
+  --tint-cream-soft: rgba(244, 241, 234, 0.12);
+  --tint-mint-soft: rgba(60, 207, 145, 0.16);
+  /* botão principal inativo (spec 006): neutro e legível, sem opacity sobre o laranja */
+  --disabled-bg: var(--card-2);
+  --disabled-ink: var(--muted);
   /* alturas das barras fixas (spec 005): use estes tokens em vez de px soltos */
   --topbar-h: 69px;
   --bottombar-h: 0px;
@@ -1201,8 +1214,14 @@ label.field > span {
 .hero-mascot {
   width: 92px;
   margin: -4px -2px -2px -6px;
-  animation: juntaai-wave 3.2s ease-in-out infinite;
   transform-origin: 50% 90%;
+}
+
+/* O aceno só roda sem "reduzir movimento" (spec 006, FR-016). */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-mascot {
+    animation: juntaai-wave 3.2s ease-in-out infinite;
+  }
 }
 
 @keyframes juntaai-wave {
@@ -1381,27 +1400,29 @@ button.app-game[aria-pressed='true'] .app-game-check {
   line-height: 1.2;
 }
 
-.app-game-meta {
+.app-game-players {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 5px;
   font-size: 0.85rem;
-  color: var(--muted);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
 }
 
-.app-game-meta .ic {
+.app-game-players .ic {
+  flex: none;
   width: 15px;
   height: 15px;
+  margin-top: 1px;
+  color: var(--game-c, var(--muted));
 }
 
+/* Sem line-clamp (spec 006 › FR-005): o texto curto da ficha é escrito para caber em 2 linhas. */
 .app-game-desc {
   font-size: 0.85rem;
   color: var(--muted);
   line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .app-game.soon {
@@ -1442,8 +1463,13 @@ button.app-game[aria-pressed='true'] .app-game-check {
 .wait-card .mascot {
   width: 112px;
   margin: 4px auto 8px;
-  animation: juntaai-wave 3.2s ease-in-out infinite;
   transform-origin: 50% 90%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wait-card .mascot {
+    animation: juntaai-wave 3.2s ease-in-out infinite;
+  }
 }
 
 /* ---------- convite / QR: cartão creme ---------- */
@@ -2618,14 +2644,10 @@ body.typing .create-bar {
   }
 
   .screen-criar .app-game-name,
-  .screen-criar .app-game-meta,
+  .screen-criar .app-game-players,
   .screen-criar .app-game-desc {
     grid-column: 2;
     min-width: 0;
-  }
-
-  .screen-criar .app-game-desc {
-    -webkit-line-clamp: 2;
   }
 
   /* Nome da sala numa linha: rótulo ao lado do campo. */
@@ -3162,5 +3184,772 @@ body .claim-bar {
   .host-game-head .host-tabs .tab {
     min-width: 44px;
     padding-inline: 10px;
+  }
+}
+
+/* ==========================================================================
+   Spec 006: polimento da central (contracts/central-ui.md)
+   ========================================================================== */
+
+/* Texto só para leitores de tela (ex.: "(selecionado)" no nome do cartão de jogo). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- botão principal inativo: neutro e legível (FR-008, SC-005) ---------- */
+/* Sem opacity sobre o laranja (o "marrom-ferrugem" da 3.2.1): fundo e texto neutros. */
+button.primary:disabled,
+.btn.primary:disabled,
+.central button.big:disabled {
+  opacity: 1;
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  border-color: var(--line);
+  box-shadow: none;
+  filter: none;
+}
+
+/* Dica curta do que falta para o botão ficar ativo. */
+.action-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--highlight);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.action-hint[hidden] {
+  display: none;
+}
+
+.create-bar .action-hint {
+  margin-bottom: 8px;
+}
+
+/* ---------- Criar sala (US1): cor por jogo, selecionado com três pistas ---------- */
+.app-game[data-color='sun'] {
+  --game-c: var(--tint-sun);
+  --game-soft: var(--tint-sun-soft);
+}
+
+.app-game[data-color='orange'] {
+  --game-c: var(--tint-orange);
+  --game-soft: var(--tint-orange-soft);
+}
+
+.app-game[data-color='cream'] {
+  --game-c: var(--tint-cream);
+  --game-soft: var(--tint-cream-soft);
+}
+
+.app-game[data-color='mint'] {
+  --game-c: var(--tint-mint);
+  --game-soft: var(--tint-mint-soft);
+}
+
+/* Faixa na cor do jogo em cima e um brilho suave dela no bloco da arte. */
+button.app-game {
+  overflow: hidden;
+  background: radial-gradient(120px 90px at 0 0, var(--game-soft, transparent), transparent 100%), var(--card);
+  box-shadow: inset 0 5px 0 var(--game-c, var(--line));
+  transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+button.app-game > .game-art {
+  box-shadow: 0 0 0 3px var(--game-soft, transparent), 0 6px 14px rgba(4, 7, 16, 0.35);
+}
+
+/* Selecionado: anel de 3 px na cor do jogo (borda 2 + 1), fundo um pouco mais claro e o selo. */
+button.app-game[aria-pressed='true'] {
+  border-color: var(--game-c, var(--orange));
+  background: radial-gradient(160px 120px at 0 0, var(--game-soft, transparent), transparent 100%), var(--card-2);
+  box-shadow: inset 0 5px 0 var(--game-c, var(--orange)), 0 0 0 1px var(--game-c, var(--orange)), 0 10px 24px rgba(4, 7, 16, 0.35);
+}
+
+button.app-game[aria-pressed='true'] .app-game-check {
+  background: var(--game-c, var(--orange));
+}
+
+.app-game-check {
+  top: 12px;
+}
+
+.app-game-name {
+  padding-right: 30px; /* espaço do selo de selecionado */
+}
+
+/* Poucos jogos (catálogo real): cartões largos, arte à esquerda do nome e da faixa de jogadores e a
+   descrição curta na largura toda (cabe em 2 linhas a 320 px). Fora da faixa de paisagem baixa. */
+@media (orientation: portrait), (min-height: 501px) {
+  .screen-criar .app-games[data-size='few'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .screen-criar .app-games[data-size='few'] .app-game {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 4px;
+    min-height: 0;
+    padding: 16px 14px 14px;
+  }
+
+  .screen-criar .app-games[data-size='few'] .app-game > .game-art {
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+
+  .screen-criar .app-games[data-size='few'] .app-game-name,
+  .screen-criar .app-games[data-size='few'] .app-game-players {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .screen-criar .app-games[data-size='few'] .app-game-name {
+    align-self: end;
+  }
+
+  .screen-criar .app-games[data-size='few'] .app-game-players {
+    align-self: start;
+  }
+
+  .screen-criar .app-games[data-size='few'] .app-game-desc {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 501px) {
+  .screen-criar .app-games[data-size='few'] {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+}
+
+/* O nome da sala vem depois da grade (FR-003): respiro entre os dois. */
+.screen-criar .room-name-panel {
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.app-game[aria-pressed='true'] .app-game-check {
+    animation: juntaai-pop 0.22s ease-out;
+  }
+}
+
+@keyframes juntaai-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* ---------- Entrar na sala (US2): fases searching / empty / found, QR e "Outras formas" ---------- */
+/* Uma coluna com hierarquia: o bloco da fase é o destaque; QR e endereço vêm depois. */
+.join-search {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.join-search > .panel-head {
+  margin-bottom: 4px;
+}
+
+.join-search .search-status {
+  margin: 0 0 10px;
+}
+
+/* Procurando: o status fica centralizado logo abaixo do radar. */
+#salas[data-phase='searching'] .search-status {
+  order: 2;
+  margin: 10px 0 0;
+  text-align: center;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.join-search > [hidden] {
+  display: none !important;
+}
+
+/* Nada encontrado sem erro: a ajuda já diz isso na tela; o status fica só para leitores de tela
+   (avisa a troca de fase). A busca continua por trás e a lista volta sozinha. */
+#salas[data-phase='empty'] .search-status:not(.is-error) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Radar: anéis concêntricos na cor do sol e o mascote "procurando" no centro. Parado por padrão
+   (reduzir movimento); as ondas só se movem com prefers-reduced-motion: no-preference. */
+.radar {
+  position: relative;
+  order: 1;
+  width: min(248px, 68vw);
+  aspect-ratio: 1;
+  margin: 8px auto 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 194, 74, 0.14) 0, rgba(255, 194, 74, 0.05) 55%, transparent 71%);
+  display: grid;
+  place-items: center;
+}
+
+.radar-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 194, 74, 0.55);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.radar-ring:nth-child(1) {
+  transform: scale(0.42);
+  opacity: 0.9;
+}
+
+.radar-ring:nth-child(2) {
+  transform: scale(0.7);
+  opacity: 0.55;
+}
+
+.radar-ring:nth-child(3) {
+  transform: scale(0.98);
+  opacity: 0.25;
+}
+
+.radar-mascot {
+  position: relative;
+  width: 56%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .radar-ring {
+    animation: juntaai-radar 2.7s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+  }
+
+  .radar-ring:nth-child(2) {
+    animation-delay: 0.9s;
+  }
+
+  .radar-ring:nth-child(3) {
+    animation-delay: 1.8s;
+  }
+
+  .radar-mascot {
+    animation: juntaai-peek 2.7s ease-in-out infinite;
+    transform-origin: 50% 85%;
+  }
+
+  /* Troca de fase sem salto brusco: o bloco novo aparece suave. */
+  .join-help,
+  .rooms-list,
+  .radar {
+    animation-name: juntaai-fade-in;
+    animation-duration: 0.28s;
+    animation-timing-function: ease-out;
+  }
+
+  .radar {
+    animation-iteration-count: 1;
+  }
+}
+
+@keyframes juntaai-radar {
+  0% {
+    transform: scale(0.3);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes juntaai-peek {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-2px);
+  }
+}
+
+@keyframes juntaai-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Nada encontrado: mascote parado, causas comuns e "Procurar de novo". */
+.join-help {
+  order: 1;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px 16px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.join-help-mascot {
+  width: 88px;
+}
+
+.join-help h3 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.join-help .tips {
+  justify-self: stretch;
+  margin: 0;
+  padding-left: 20px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.join-help .search-again {
+  margin-top: 4px;
+  background: var(--bg-2);
+}
+
+/* Salas encontradas: a lista é o destaque. */
+.rooms-list {
+  order: 1;
+}
+
+.rooms-list .rooms {
+  gap: 10px;
+}
+
+.rooms-list .room-card {
+  min-height: 76px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: inset 5px 0 0 var(--sun), var(--shadow);
+}
+
+.rooms-list .room-card .title {
+  font-size: 1.05rem;
+}
+
+/* QR: secundário (contorno) na busca e com salas; ação principal laranja na fase "empty". */
+.join-actions .qr-btn {
+  min-height: 56px;
+  font-size: 1.1rem;
+  border-radius: 18px;
+  background: var(--card);
+  border-color: var(--line);
+}
+
+.join-actions .qr-btn.primary {
+  min-height: 64px;
+  font-size: 1.25rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+  box-shadow: 0 10px 24px rgba(255, 106, 61, 0.28);
+}
+
+/* Endereço digitado recolhido (fechado por padrão; abre com erro de endereço). */
+.other-ways {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 14px;
+}
+
+.other-ways > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.other-ways > summary::-webkit-details-marker {
+  display: none;
+}
+
+.other-ways > summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 0 auto;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translateY(-3px);
+}
+
+.other-ways[open] > summary::after {
+  transform: rotate(-135deg) translateY(-3px);
+}
+
+.other-ways > summary .ic {
+  color: var(--highlight);
+}
+
+.other-ways[open] {
+  padding-bottom: 14px;
+}
+
+.other-ways form {
+  margin-top: 2px;
+}
+
+/* Paisagem baixa: radar e mascote pequenos (≤ 28% da altura) para a lista e o QR caberem. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .radar {
+    width: 28vh;
+    margin-top: 2px;
+  }
+
+  @supports (height: 1dvh) {
+    .radar {
+      width: 28dvh;
+    }
+  }
+
+  #salas[data-phase='searching'] .search-status {
+    margin-top: 6px;
+  }
+
+  .join-help {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    column-gap: 12px;
+    padding: 10px 12px;
+    text-align: left;
+  }
+
+  .join-help-mascot {
+    width: 56px;
+  }
+
+  .join-help .tips,
+  .join-help .search-again {
+    grid-column: 1 / -1;
+  }
+
+  .join-help .tips {
+    font-size: 0.875rem;
+  }
+
+  .join-actions .qr-btn,
+  .join-actions .qr-btn.primary {
+    min-height: 52px;
+    font-size: 1.1rem;
+  }
+}
+
+/* Paisagem baixa e estreita (coluna única): sem as dicas, o QR principal da fase `empty` cabe na tela. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 639px) {
+  .join-help .tips {
+    display: none;
+  }
+}
+
+/* ---------- Início (US3): selo e mascote em cima, ações embaixo (alcance do polegar) ---------- */
+.net-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 14px 6px 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.net-badge .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--ok);
+}
+
+/* O cabeçalho deixa de ser um cartão: a marca respira e o nome fica num bloco próprio. */
+.central-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: center;
+}
+
+.central-hero .hero-top {
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.central-hero .hero-mascot {
+  width: clamp(96px, 25vh, 232px);
+  margin: 0;
+}
+
+@supports (height: 1dvh) {
+  .central-hero .hero-mascot {
+    width: clamp(96px, 25dvh, 232px);
+  }
+}
+
+/* Títulos ~20% menores que na 3.2.1 (2,15rem → 1,75rem). */
+.central-hero h1 {
+  font-size: 1.75rem;
+}
+
+.central-hero .hero-text p {
+  font-size: 0.95rem;
+}
+
+.central-hero .hero-name {
+  align-self: stretch;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.central-hero .greeting {
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.central-hero .name-field {
+  padding: 12px 14px 4px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.home-actions .action-hint {
+  justify-content: center;
+}
+
+/* Retrato (fora da faixa de paisagem baixa): coluna da altura da área útil; o selo encosta em
+   cima, a marca e o nome ficam no meio do espaço livre e os botões colam embaixo. */
+@media (orientation: portrait), (min-height: 501px) {
+  .screen-inicio > .screen-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    /* altura útil: a janela menos os recuos do <main> da central (sem topo nesta página) */
+    min-height: calc(100vh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  @supports (height: 100dvh) {
+    .screen-inicio > .screen-body {
+      min-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+  }
+
+  .screen-inicio .central-hero {
+    flex: 1 0 auto;
+  }
+
+  .screen-inicio .net-badge {
+    margin-bottom: auto;
+  }
+
+  .screen-inicio .central-hero .hero-name {
+    margin-bottom: auto;
+  }
+
+  .screen-inicio .home-actions {
+    margin-top: auto;
+  }
+}
+
+/* Tablet em pé (tela alta): a coluna do Início fica com no máximo ~960px de altura, centrada, para
+   o mascote e os botões não se afastarem demais (vazio contínuo ≤ 25% também no tablet). */
+@media (orientation: portrait) and (min-width: 600px) {
+  .screen-inicio > .screen-body {
+    padding-block: max(0px, calc((100vh - 32px - 960px) / 2));
+  }
+
+  @supports (height: 100dvh) {
+    .screen-inicio > .screen-body {
+      padding-block: max(0px, calc((100dvh - 32px - 960px) / 2));
+    }
+  }
+}
+
+/* Paisagem baixa: as 2 colunas da 005 (marca e nome à esquerda, botões à direita). */
+@media (orientation: landscape) and (max-height: 500px) {
+  .central-hero {
+    align-items: flex-start;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .central-hero .hero-top {
+    flex-direction: row;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .central-hero .hero-mascot {
+    width: 64px;
+  }
+
+  .central-hero h1 {
+    font-size: 1.45rem;
+  }
+
+  .central-hero .hero-text p {
+    font-size: 0.875rem;
+  }
+
+  .central-hero .hero-name {
+    margin-top: 0;
+  }
+}
+
+/* ---------- Personalidade (US4): poses do mascote ---------- */
+/* Bingo: o mascote "comemorando" fica em pé sobre a caixa laranja, fora dela (laranja some no
+   laranja). */
+.bingo-celebrate-stack {
+  display: grid;
+  justify-items: center;
+  max-width: 90vw;
+}
+
+.bingo-celebrate-stack .mascot {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  margin-bottom: -6px;
+  transform-origin: 50% 100%;
+}
+
+/* Jogo da Velha (match-ui): vitória do próprio jogador, mascote pequeno ao lado do texto. */
+.match-turn.won {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-win-mascot {
+  flex: none;
+  width: 52px;
+  transform-origin: 50% 100%;
+}
+
+.mascot.pose-esperando {
+  transform-origin: 50% 92%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* "esperando": balanço suave e contínuo (substitui o aceno nos cartões de espera). */
+  .wait-card .mascot.pose-esperando,
+  .host-play-wait .mascot.pose-esperando {
+    animation: juntaai-sway 4.2s ease-in-out infinite;
+  }
+
+  /* "comemorando": um pulo curto, uma vez só (≤ 600 ms). */
+  .bingo-celebrate-stack .mascot.pose-comemorando,
+  .match-win-mascot.pose-comemorando {
+    animation: juntaai-hop 0.56s cubic-bezier(0.3, 0.7, 0.4, 1) 1;
+  }
+}
+
+@keyframes juntaai-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg) translateY(-1px);
+  }
+}
+
+@keyframes juntaai-hop {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  20% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+  50% {
+    transform: translateY(-14px) scale(0.97, 1.04);
+  }
+  80% {
+    transform: translateY(0) scale(1.04, 0.96);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Paisagem baixa: poses menores para o conteúdo principal (tabuleiro, lista, cartela) caber. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wait-card .mascot {
+    width: 72px;
+    margin: 0 auto 4px;
+  }
+
+  .wait-card.empty .mascot {
+    width: 64px;
+  }
+
+  .host-play-wait .mascot {
+    width: 64px;
+    margin-bottom: 4px;
+  }
+
+  .bingo-celebrate-stack .mascot {
+    width: 64px;
+    margin-bottom: -4px;
+  }
+
+  .match-win-mascot {
+    width: 40px;
   }
 }

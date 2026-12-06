@@ -192,7 +192,7 @@ function renderLobby() {
     h(
       'section.panel.wait-card',
       null,
-      mascot(),
+      mascot('mascot', 'esperando'),
       h('h2', { style: { justifyContent: 'center' } }, `Olá, ${me.name}!`),
       h('p.muted', null, lobby.hostConnected ? 'Aguardando o host escolher um jogo…' : 'Aguardando o host se conectar…')
     ),

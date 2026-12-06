@@ -58,6 +58,8 @@
     <!-- Leitor de QR code da central (getUserMedia na WebView; o Capacitor pede a permissão em execução). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Vibração curta nas ações principais (navigator.vibrate na WebView; permissão normal, sem pergunta). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Android 17+: acesso à rede local (salas na mesma Wi-Fi) é permissão de execução. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 </manifest>

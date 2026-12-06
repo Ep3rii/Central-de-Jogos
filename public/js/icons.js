@@ -62,11 +62,25 @@ export function icon(name, cls = '') {
   return svg;
 }
 
-/** Mascote do JuntaAí (img decorativa). */
-export function mascot(cls = 'mascot') {
+/** Poses do mascote (specs/006-polimento-central › PoseDoMascote) → arquivo em /icons/. */
+export const MASCOT_POSES = {
+  padrao: 'mascote.svg',
+  procurando: 'mascote-procurando.svg',
+  esperando: 'mascote-esperando.svg',
+  comemorando: 'mascote-comemorando.svg',
+};
+
+/**
+ * Mascote do JuntaAí (img decorativa) com a classe `pose-<pose>`.
+ * Pose desconhecida ou ausente = 'padrao'.
+ * @param {string} [cls]
+ * @param {keyof typeof MASCOT_POSES} [pose]
+ */
+export function mascot(cls = 'mascot', pose = 'padrao') {
+  const key = Object.prototype.hasOwnProperty.call(MASCOT_POSES, pose) ? pose : 'padrao';
   const img = document.createElement('img');
-  img.className = cls;
-  img.src = '/icons/mascote.svg';
+  img.className = `${cls || 'mascot'} pose-${key}`;
+  img.src = `/icons/${MASCOT_POSES[key]}`;
   img.alt = '';
   img.setAttribute('aria-hidden', 'true');
   return img;

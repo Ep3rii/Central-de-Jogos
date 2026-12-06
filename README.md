@@ -43,17 +43,36 @@ Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-jun
 2. Abra o app e, no Android 17+, permita **Dispositivos próximos / rede local** — sem isso as salas
    não são encontradas.
 3. **Início**: digite seu nome e toque em **Concluir** (depois, o lápis ao lado de "Olá, <nome>"
-   troca o nome). Daqui saem os dois caminhos: **Criar sala** e **Entrar na sala**.
-4. **Host** — **Criar sala**: o **nome da sala** vem sugerido ("Sala de <nome>", sem repetir o de
-   outra sala por perto) e pode ser editado; escolha o jogo e toque em **Criar sala de <jogo>** (botão
-   fixo embaixo). O painel mostra o QR code e o endereço. A sala continua aberta mesmo com o app em
+   troca o nome). O selo **Rede local · sem internet** lembra que tudo acontece na Wi‑Fi. Os dois
+   caminhos ficam embaixo, perto do polegar: **Criar sala** e **Entrar na sala** (inativos, com a
+   dica "Digite seu nome para começar", enquanto não há nome).
+4. **Host** — **Criar sala**: os jogos aparecem primeiro, cada um com sua cor, quantos jogam e uma
+   frase curta; **um jogo já vem selecionado** — o último com que você criou uma sala neste aparelho
+   (na primeira vez, o primeiro da lista). Então repetir o jogo de ontem é **um toque só** em
+   **Criar sala de <jogo>** (botão fixo embaixo). Tocar em outro jogo só para olhar não muda o
+   lembrado; ele só muda ao confirmar. Abaixo dos jogos, o **nome da sala** vem sugerido ("Sala de
+   <nome>", sem repetir o de outra sala por perto) e pode ser editado. O painel mostra o QR code e o
+   endereço. A sala continua aberta mesmo com o app em
    segundo plano (notificação "Sala aberta", com o botão **Fechar sala**). **Fechar sala** no painel
    ou na notificação encerra tudo.
-5. **Jogador com o app** — **Entrar na sala**: as salas da rede aparecem em **Salas por perto** (a
-   busca só roda nesta tela e recomeça a cada vez que ela abre); toque na sala e você entra com o
-   nome do início. Se ela não aparecer, toque em **Ler QR code** e aponte para o QR do host, ou
-   digite o endereço mostrado pelo host (ex.: `192.168.0.10:8080`).
+5. **Jogador com o app** — **Entrar na sala**: enquanto procura, a tela mostra um **radar** com o
+   mascote (a busca só roda nesta tela e recomeça a cada vez que ela abre). As salas da rede
+   aparecem em destaque em **Salas por perto**; toque na sala e você entra com o nome do início. Se
+   nenhuma sala aparecer em cerca de 10 segundos, a tela explica as causas mais comuns, oferece
+   **Procurar de novo** e **Ler QR code** vira o botão principal: aponte para o QR do host. Para
+   digitar o endereço mostrado pelo host (ex.: `192.168.0.10:8080`), abra **Outras formas de
+   entrar**.
 6. **Jogador sem o app**: leia o QR code do painel com a câmera e jogue pelo navegador.
+
+Os botões principais (Criar sala, Entrar na sala, Criar sala de <jogo>, Ler QR code e os cartões de
+sala) dão uma **vibração curta** ao toque. Para isso o app declara a permissão `VIBRATE` (permissão
+normal: o Android não pergunta nada); em aparelhos sem vibração, ou no navegador sem suporte, nada
+acontece.
+
+O mascote muda de **pose** conforme o momento: **procurando** no radar de Entrar, **esperando** na
+sala sem jogadores (host) e enquanto o jogador aguarda o jogo, e **comemorando** na vitória (BINGO!
+confirmado, anúncio do vencedor no host e "Você venceu!" na mesa do Jogo da Velha). Com
+"Remover animações" / "reduzir movimento" ligado no aparelho, as poses aparecem paradas.
 
 O botão **voltar** do Android leva de Criar sala / Entrar na sala de volta ao início; no início, ele
 minimiza o app (a sala do host continua aberta). Voltar do painel do host não reabre a tela Criar
@@ -98,7 +117,7 @@ Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectare
 
 | Sintoma | Solução |
 | --- | --- |
-| A sala não aparece na lista | Mesma Wi‑Fi? Redes de visitantes bloqueiam a busca: digite o endereço ou use o hotspot do host. |
+| A sala não aparece na lista | Mesma Wi‑Fi? Redes de visitantes bloqueiam a busca: toque em **Ler QR code**, digite o endereço em **Outras formas de entrar** ou use o hotspot do host. |
 | Nada carrega no app (Android 17+) | Configurações › Apps › JuntaAí › Permissões › permita **Dispositivos próximos**. |
 | Celular não abre o endereço | Confirme a mesma rede. Algumas redes isolam aparelhos: use o hotspot do host. |
 | Sala caiu com o app em segundo plano | Algumas marcas (ex.: Samsung) encerram apps para economizar bateria: em Configurações › Apps › JuntaAí › Bateria, escolha "Sem restrições". |
@@ -187,8 +206,9 @@ A constituição está em [`.specify/memory/constitution.md`](.specify/memory/co
 ```bash
 npm test     # núcleo, API e servidor (node --test)
 
-# E2E de layout (fora do npm test): central, host, jogador e jogos em 8 tamanhos de tela,
-# incluindo celular deitado; capturas em tests/e2e/out/ (ignorada pelo git)
+# E2E de layout (fora do npm test): central, host, jogador e jogos em 9 tamanhos de tela,
+# incluindo celular deitado, e a suíte `polimento` (radar, QR principal, jogo lembrado, poses
+# do mascote); capturas em tests/e2e/out/ (ignorada pelo git)
 npm i --no-save playwright-core        # uma vez; não grava no package.json
 npx playwright-core install chromium   # se faltar o navegador
 node tests/e2e/layout.mjs              # [--only central,app,host] [--vp 360x740,740x360]

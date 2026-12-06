@@ -78,13 +78,56 @@ export function finalRoomName(room, { name = '', knownNames = [] } = {}) {
   return uniqueRoomName(clean, knownNames, MAX_ROOM_NAME);
 }
 
+/** Chave local do último jogo usado ao criar sala (gravada só ao confirmar Criar). */
+export const LAST_GAME_KEY = 'juntaai.lastGame';
+
 /**
- * Jogo selecionado ao abrir Criar: com um jogo só, ele; com mais, nenhum.
+ * Jogo selecionado ao abrir Criar: o lembrado (`lastId`) se ainda existir no catálogo, senão o
+ * primeiro. Só é `null` com catálogo vazio. Spec 006 › data-model.md › PreferenciaUltimoJogo.
  * @param {Array<{ id: string }>} [games]
+ * @param {string|null} [lastId]
  * @returns {string|null}
  */
-export function initialGame(games) {
-  return Array.isArray(games) && games.length === 1 ? games[0].id : null;
+export function initialGame(games, lastId = null) {
+  if (!Array.isArray(games) || games.length === 0) return null;
+  if (lastId && games.some((g) => g && g.id === lastId)) return lastId;
+  return games[0].id;
+}
+
+/** Cores de destaque dos cartões de jogo (chaves da paleta), na ordem do ciclo. */
+export const GAME_COLORS = ['sun', 'orange', 'cream', 'mint'];
+
+/**
+ * Cor efetiva do cartão: `game.color` se for uma das `GAME_COLORS`, senão o ciclo pela posição.
+ * Com ciclo de 4, numa grade de 2 colunas os vizinhos (i±1 na linha e i±2) nunca repetem cor.
+ * @param {{ color?: string }|null|undefined} game
+ * @param {number} index
+ * @returns {'sun'|'orange'|'cream'|'mint'}
+ */
+export function gameColor(game, index) {
+  const declared = game && game.color;
+  if (GAME_COLORS.includes(declared)) return declared;
+  const i = Math.abs(Math.trunc(Number(index) || 0));
+  return GAME_COLORS[i % GAME_COLORS.length];
+}
+
+/** Tempo sem salas (ms) até a tela Entrar sair de "procurando" para "nada encontrado". */
+export const EMPTY_AFTER_MS = 10000;
+
+/**
+ * Fase da tela Entrar. Spec 006 › data-model.md › FaseDeEntrar.
+ * - `browser`: fora do app (sala servida por este endereço);
+ * - `found`: há salas (vence erro e tempo);
+ * - `empty`: sem salas e (erro ou `elapsedMs >= EMPTY_AFTER_MS`);
+ * - `searching`: demais casos.
+ * @param {{ native?: boolean, count?: number, error?: string|null, elapsedMs?: number }} [s]
+ * @returns {'browser'|'searching'|'empty'|'found'}
+ */
+export function joinPhase({ native = false, count = 0, error = null, elapsedMs = 0 } = {}) {
+  if (!native) return 'browser';
+  if ((Number(count) || 0) > 0) return 'found';
+  if (error || (Number(elapsedMs) || 0) >= EMPTY_AFTER_MS) return 'empty';
+  return 'searching';
 }
 
 /**

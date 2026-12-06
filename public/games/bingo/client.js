@@ -1,6 +1,6 @@
 // Bingo — cliente (host e jogador). Contrato: specs/001-central-jogos-bingo/contracts/game-plugin.md
 import { h, clear, fill, modal, avatar } from '/js/ui.js';
-import { icon } from '/js/icons.js';
+import { icon, mascot } from '/js/icons.js';
 import { enhanceSelect, pickerField } from '/js/picker.js';
 
 const LETTERS = ['B', 'I', 'N', 'G', 'O'];
@@ -62,12 +62,17 @@ function confetti() {
   setTimeout(() => box.remove(), 4000);
 }
 
-function celebrate(title, subtitle) {
+/**
+ * Comemoração em tela cheia. `withMascot`: mascote "comemorando" em pé sobre a caixa (vitória do
+ * próprio jogador e anúncio do vencedor no host). Fica fora da caixa laranja, que o esconderia.
+ */
+function celebrate(title, subtitle, withMascot = false) {
   confetti();
+  const box = h('div.box', null, h('div.title', null, title), subtitle ? h('div.sub', null, subtitle) : null, h('div.muted.small', null, 'Toque para fechar'));
   const el = h(
     'div.bingo-celebrate',
     { role: 'alert', onclick: () => el.remove() },
-    h('div.box', null, h('div.title', null, title), subtitle ? h('div.sub', null, subtitle) : null, h('div.muted.small', null, 'Toque para fechar'))
+    withMascot ? h('div.bingo-celebrate-stack', null, mascot('mascot', 'comemorando'), box) : box
   );
   document.body.append(el);
   setTimeout(() => el.remove(), 6000);
@@ -272,7 +277,7 @@ function mountHost(root, api) {
         api.speak(`${ev.label.replace(' ', ', ')}`);
       } else if (ev.kind === 'winner') {
         api.speak(`Bingo! ${ev.name} venceu!`);
-        celebrate('BINGO!', `${ev.name} venceu! 🎉`);
+        celebrate('BINGO!', `${ev.name} venceu! 🎉`, true);
       } else if (ev.kind === 'badClaim') {
         api.toast(`${ev.name} pediu BINGO, mas a cartela não está completa.`, 'error');
       }
@@ -458,7 +463,7 @@ function mountPlayer(root, api) {
           api.vibrate([100, 50, 100, 50, 300]);
           // No painel do host a tela do host já comemora; aqui só um aviso.
           if (api.embedded) api.toast('🏆 Você fez BINGO!', 'success');
-          else celebrate('BINGO!', 'Você venceu! 🎉');
+          else celebrate('BINGO!', 'Você venceu! 🎉', true);
         } else if (!api.embedded) {
           celebrate('BINGO!', `${ev.name} venceu!`);
         }

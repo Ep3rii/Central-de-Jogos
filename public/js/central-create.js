@@ -1,12 +1,14 @@
 // Etapa "Criar sala" da central: nome da sala (só no app), escolha do jogo e confirmação.
 // Montada pela casca (central.js) como { el, title, enter, leave, pause, resume }.
 // Modelo: specs/005-navegacao-etapas/data-model.md › RascunhoDeSala; research.md › Decisões 4 e 5.
+// 006: jogo lembrado (juntaai.lastGame), grade antes do nome, cor e textos curtos por jogo
+// (specs/006-polimento-central/contracts/central-ui.md › Criar sala).
 import { h } from './ui.js';
 import { icon, gameArt } from './icons.js';
-import { listen } from './platform.js';
+import { listen, haptic } from './platform.js';
 import { catalog } from '../core/games/index.js';
 import { MAX_ROOM_NAME } from '../core/hub.js';
-import { initialGame, suggestedRoomName, finalRoomName, createTarget, playersText } from './central-nav.js';
+import { initialGame, suggestedRoomName, finalRoomName, createTarget, playersText, gameColor, LAST_GAME_KEY } from './central-nav.js';
 import { createDiscovery } from './rooms-discovery.js';
 import { readSeenRooms } from './central-join.js';
 
@@ -16,6 +18,26 @@ export const NAME_SEARCH_MS = 3000;
 /** Espera depois da última tecla antes de gravar o rascunho no histórico. */
 const DRAFT_DELAY_MS = 300;
 
+/** Até quantos jogos a grade usa cartões largos (uma coluna no celular em pé). */
+const FEW_GAMES = 4;
+
+/** Último jogo usado ao criar sala neste aparelho (armazenamento indisponível = nenhum). */
+function readLastGame() {
+  try {
+    return localStorage.getItem(LAST_GAME_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastGame(id) {
+  try {
+    localStorage.setItem(LAST_GAME_KEY, id);
+  } catch {
+    /* ignorado: sem armazenamento, a próxima abertura seleciona o primeiro jogo */
+  }
+}
+
 /**
  * @param {{ native: boolean, server: object|null, getName: () => string, saveDraft: (draft: object) => void }} ctx
  */
@@ -24,6 +46,8 @@ export function createCreateView(ctx) {
   const games = catalog();
   const byId = new Map(games.map((g) => [g.id, g]));
   const gameButtons = new Map();
+  /** Texto escondido "selecionado" de cada cartão (entra no nome acessível). */
+  const gameStates = new Map();
 
   /** RascunhoDeSala: { room, roomTouched, game }. */
   let selected = null;
@@ -111,7 +135,14 @@ export function createCreateView(ctx) {
   // ---------- jogo e confirmação ----------
 
   const confirmLabel = h('span.confirm-label');
-  const confirmBtn = h('button.primary.big.block', { type: 'button', id: 'confirm-create', onclick: confirm }, icon('plus'), confirmLabel);
+  const confirmBtn = h(
+    'button.primary.big.block',
+    { type: 'button', id: 'confirm-create', 'aria-describedby': 'confirm-create-hint', onclick: confirm },
+    icon('plus'),
+    confirmLabel
+  );
+  // Só aparece com o botão inativo (catálogo vazio): diz o que falta (FR-008).
+  const confirmHint = h('p.action-hint', { id: 'confirm-create-hint', hidden: true });
 
   function saveDraft() {
     clearTimeout(draftTimer);
@@ -123,10 +154,16 @@ export function createCreateView(ctx) {
   }
 
   function render() {
-    for (const [id, btn] of gameButtons) btn.setAttribute('aria-pressed', String(id === selected));
+    for (const [id, btn] of gameButtons) {
+      const on = id === selected;
+      btn.setAttribute('aria-pressed', String(on));
+      gameStates.get(id).textContent = on ? ' (selecionado)' : '';
+    }
     const g = selected && byId.get(selected);
     confirmLabel.textContent = g ? `Criar sala de ${g.name}` : 'Escolha um jogo';
     confirmBtn.disabled = !g;
+    confirmHint.textContent = g ? '' : 'Nenhum jogo disponível para criar uma sala.';
+    confirmHint.hidden = Boolean(g);
   }
 
   function select(id) {
@@ -138,27 +175,47 @@ export function createCreateView(ctx) {
   function confirm() {
     const g = selected && byId.get(selected);
     if (!g) return;
+    haptic();
     const roomName = NATIVE ? finalRoomName(roomInput.value, { name: ctx.getName(), knownNames: knownNames() }) : undefined;
     stopNameSearch();
+    // Lembrado só ao confirmar (tocar na grade para olhar não muda a preferência — FR-002).
+    writeLastGame(g.id);
     // replace: o "voltar" a partir do painel nunca reabre uma página que cria sala.
     location.replace(createTarget({ native: NATIVE, gameId: g.id, roomName }));
   }
 
   const grid = h(
     'div.app-games',
-    { role: 'group', 'aria-labelledby': 'jogos-title' },
-    games.map((g) => {
-      const players = playersText(g);
+    // Poucos jogos: cartões largos (cabe a descrição curta em 2 linhas a 320 px); muitos: grade de
+    // 2+ colunas da 005.
+    { role: 'group', 'aria-labelledby': 'jogos-title', dataset: { size: games.length <= FEW_GAMES ? 'few' : 'many' } },
+    games.map((g, i) => {
+      const players = g.playersLabel || playersText(g);
+      const full = g.description || '';
+      const short = g.shortDescription || full;
+      const descId = `game-desc-${g.id}`;
+      const state = h('span.sr-only');
       const btn = h(
         'button.app-game',
-        { type: 'button', 'aria-pressed': 'false', onclick: () => select(g.id) },
+        {
+          type: 'button',
+          'aria-pressed': 'false',
+          dataset: { color: gameColor(g, i) },
+          title: full || null,
+          // Descrição completa para leitores de tela quando o cartão mostra a curta.
+          'aria-describedby': full && full !== short ? descId : null,
+          onclick: () => select(g.id),
+        },
         h('span.app-game-check', { 'aria-hidden': 'true' }, icon('check')),
         gameArt(g),
         h('span.app-game-name', null, g.name),
-        players ? h('span.app-game-meta', null, icon('users'), players) : null,
-        h('span.app-game-desc', null, g.description)
+        state,
+        players ? h('span.app-game-players', null, icon('users'), players) : null,
+        short ? h('span.app-game-desc', null, short) : null,
+        full && full !== short ? h('span', { id: descId, hidden: true }, full) : null
       );
       gameButtons.set(g.id, btn);
+      gameStates.set(g.id, state);
       return btn;
     })
   );
@@ -166,10 +223,11 @@ export function createCreateView(ctx) {
   const el = h(
     'div.screen-body',
     null,
-    roomField,
+    // 006: a grade vem antes do nome da sala (FR-003) — o jogo é a decisão principal.
     h('section.section.games-section', { 'aria-labelledby': 'jogos-title' }, h('h2', { id: 'jogos-title' }, icon('games'), 'Escolha o jogo'), grid),
+    roomField,
     // Barra fixa embaixo, sempre visível (SC-004).
-    h('div.create-bar', null, h('div.create-bar-inner', null, confirmBtn))
+    h('div.create-bar', null, h('div.create-bar-inner', null, confirmHint, confirmBtn))
   );
 
   return {
@@ -178,7 +236,8 @@ export function createCreateView(ctx) {
     enter(state) {
       active = true;
       const draft = (state && state.draft) || {};
-      selected = draft.game && byId.has(draft.game) ? draft.game : initialGame(games);
+      // Rascunho no histórico (voltar/girar) vence o jogo lembrado; sem rascunho, o último criado.
+      selected = draft.game && byId.has(draft.game) ? draft.game : initialGame(games, readLastGame());
       if (roomInput) {
         roomTouched = Boolean(draft.roomTouched);
         roomInput.value = roomTouched && typeof draft.room === 'string' ? draft.room : '';

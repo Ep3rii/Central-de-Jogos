@@ -10,6 +10,11 @@ import {
   suggestedRoomName,
   finalRoomName,
   initialGame,
+  LAST_GAME_KEY,
+  GAME_COLORS,
+  gameColor,
+  EMPTY_AFTER_MS,
+  joinPhase,
   createTarget,
   searchStatusText,
   playersText,
@@ -118,11 +123,78 @@ test('finalRoomName: vazio usa a sugestão; senão limpa e evita repetidos', () 
   assert.equal(finalRoomName(undefined), 'JuntaAí');
 });
 
-test('initialGame: com um jogo, ele; com mais, nenhum', () => {
-  assert.equal(initialGame([]), null);
-  assert.equal(initialGame(undefined), null);
+test('LAST_GAME_KEY: chave local com o prefixo juntaai.', () => {
+  assert.equal(LAST_GAME_KEY, 'juntaai.lastGame');
+});
+
+test('initialGame: jogo lembrado se ainda existir; senão o primeiro; vazio = null', () => {
+  const games = [{ id: 'bingo' }, { id: 'velha' }];
+  // Lembrado existente.
+  assert.equal(initialGame(games, 'velha'), 'velha');
+  assert.equal(initialGame(games, 'bingo'), 'bingo');
+  // Lembrado removido do catálogo: primeiro.
+  assert.equal(initialGame(games, 'xadrez'), 'bingo');
+  // Sem lembrança: primeiro (nunca null com 2+ jogos).
+  assert.equal(initialGame(games), 'bingo');
+  assert.equal(initialGame(games, null), 'bingo');
+  assert.equal(initialGame(games, ''), 'bingo');
+  // Um jogo só: ele, com ou sem lembrança.
   assert.equal(initialGame([{ id: 'bingo' }]), 'bingo');
-  assert.equal(initialGame([{ id: 'bingo' }, { id: 'velha' }]), null);
+  assert.equal(initialGame([{ id: 'bingo' }], 'velha'), 'bingo');
+  // Catálogo vazio ou ausente: null.
+  assert.equal(initialGame([]), null);
+  assert.equal(initialGame([], 'bingo'), null);
+  assert.equal(initialGame(undefined), null);
+  assert.equal(initialGame(undefined, 'bingo'), null);
+});
+
+test('gameColor: cor declarada válida; inválida ignorada; senão ciclo pela posição', () => {
+  assert.deepEqual(GAME_COLORS, ['sun', 'orange', 'cream', 'mint']);
+  // Declarada válida vence a posição.
+  for (const c of GAME_COLORS) assert.equal(gameColor({ id: 'x', color: c }, 3), c);
+  // Inválida (ou ausente) cai no ciclo.
+  assert.equal(gameColor({ id: 'x', color: 'roxo' }, 0), 'sun');
+  assert.equal(gameColor({ id: 'x', color: '' }, 1), 'orange');
+  assert.equal(gameColor({ id: 'x' }, 2), 'cream');
+  assert.equal(gameColor({ id: 'x' }, 3), 'mint');
+  assert.equal(gameColor({ id: 'x' }, 4), 'sun');
+  assert.equal(gameColor(null, 5), 'orange');
+  assert.equal(gameColor(undefined, 0), 'sun');
+});
+
+test('gameColor: grade de 2 colunas com 12 jogos não repete cor entre vizinhos', () => {
+  const colors = Array.from({ length: 12 }, (_, i) => gameColor({ id: `g${i}` }, i));
+  for (let i = 0; i < 12; i++) {
+    // Vizinho ao lado (mesma linha da grade de 2 colunas).
+    const side = i % 2 === 0 ? i + 1 : i - 1;
+    if (side < 12) assert.notEqual(colors[i], colors[side], `lado ${i}/${side}`);
+    // Vizinhos acima/abaixo (i±2).
+    if (i + 2 < 12) assert.notEqual(colors[i], colors[i + 2], `coluna ${i}/${i + 2}`);
+    if (i - 2 >= 0) assert.notEqual(colors[i], colors[i - 2], `coluna ${i}/${i - 2}`);
+  }
+});
+
+test('joinPhase: todas as fases da tabela', () => {
+  assert.equal(EMPTY_AFTER_MS, 10000);
+  // Navegador: sempre browser, mesmo com salas, erro ou tempo.
+  assert.equal(joinPhase({ native: false, count: 0, error: null, elapsedMs: 0 }), 'browser');
+  assert.equal(joinPhase({ native: false, count: 3, error: null, elapsedMs: 0 }), 'browser');
+  assert.equal(joinPhase({ native: false, count: 0, error: 'x', elapsedMs: 20000 }), 'browser');
+  // Com salas: found (vence erro e tempo).
+  assert.equal(joinPhase({ native: true, count: 1, error: null, elapsedMs: 0 }), 'found');
+  assert.equal(joinPhase({ native: true, count: 2, error: 'sem permissão', elapsedMs: 0 }), 'found');
+  assert.equal(joinPhase({ native: true, count: 5, error: null, elapsedMs: 60000 }), 'found');
+  // Sem salas, antes do limite e sem erro: searching.
+  assert.equal(joinPhase({ native: true, count: 0, error: null, elapsedMs: 0 }), 'searching');
+  assert.equal(joinPhase({ native: true, count: 0, error: null, elapsedMs: 9999 }), 'searching');
+  // Limite exato: empty.
+  assert.equal(joinPhase({ native: true, count: 0, error: null, elapsedMs: 10000 }), 'empty');
+  assert.equal(joinPhase({ native: true, count: 0, error: null, elapsedMs: 30000 }), 'empty');
+  // Erro antecipa empty.
+  assert.equal(joinPhase({ native: true, count: 0, error: 'sem permissão', elapsedMs: 0 }), 'empty');
+  // Campos ausentes: app sem salas no começo = searching.
+  assert.equal(joinPhase({ native: true }), 'searching');
+  assert.equal(joinPhase(), 'browser');
 });
 
 test('createTarget: app leva o nome da sala; navegador não', () => {

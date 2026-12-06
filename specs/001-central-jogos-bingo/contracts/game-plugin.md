@@ -16,12 +16,26 @@ export const meta = {
   id: 'bingo', name: 'Bingo', icon: '🎱',
   description: 'Texto curto para o catálogo',
   minPlayers: 1, maxPlayers: 200,
+  // Opcionais (feature 006), repassados por catalog():
+  playersLabel: 'Para quantos quiserem', // faixa de jogadores escrita pelo jogo
+  shortDescription: 'Uma frase curta.',  // até 90 caracteres, termina em ponto
+  color: 'sun',                          // 'sun' | 'orange' | 'cream' | 'mint'
   options: [ /* OptionSpec — ver protocol.md */ ],
 };
 
 /** @returns {GameInstance} */
 export function create(ctx, options) { /* ... */ }
 ```
+
+Campos opcionais de `meta` usados nos cartões da central (feature 006,
+`specs/006-polimento-central/data-model.md` › JogoDoCatalogo):
+
+- `playersLabel`: texto da faixa de jogadores (ex.: "Em duplas por mesa ou contra o computador").
+  Sem ele, a central monta o texto a partir de `minPlayers`/`maxPlayers`.
+- `shortDescription`: uma frase completa, até 90 caracteres, terminando em ponto, sem "…" (cabe em
+  2 linhas a 320 px). Sem ela, a central usa `description`, que continua completa e acessível.
+- `color`: cor de destaque do cartão, uma de `sun`, `orange`, `cream`, `mint`. Valores fora da lista
+  são ignorados e a central usa o ciclo pela posição; jogos vizinhos não devem repetir a cor.
 
 Use apenas APIs disponíveis no navegador e no Node (sem `require`, `fs`, `Buffer`…).
 

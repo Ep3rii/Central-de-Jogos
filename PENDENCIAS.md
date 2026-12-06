@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-06 — versão 3.1.0
+**Última atualização:** 2026-12-06 — versão 3.2.2
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -17,7 +17,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: etapa 1 **implementada** na 3.1.0 (base de partidas com 3 modos, espectadores, revanche, reconexão de 5 min e placar da sessão; Jogo da Velha; computador em 3 níveis e demonstração), 39 de 40 tarefas, APK de teste publicado (`v3.1.0-teste`), 202 testes e E2E no emulador. **Falta T040: validar o `quickstart.md` › Manual em pelo menos 2 aparelhos reais** (SC-006), incluindo revanche, "Quem ganha fica", "Escolha do host", reconexão de 5 min e encerrar o jogo no meio, que no emulador só foram cobertos por testes automáticos. Até lá o release continua como **teste**. Depois: próximos jogos, cada um com seu ciclo. | `specs/003-jogos-classicos/` |
 | P16 | 🟠 | **Validar a identidade JuntaAí em aparelhos reais** (feature 004): ícone adaptativo nas máscaras do launcher, ícone temático (Android 13+), splash no Android 12+ (fundo marinho + ícone) e no 8–11 (PNG), fontes carregando no navegador dos jogadores e rodapé fixo da central em telas pequenas. Conferido só no navegador (320/360/800 px) e na conversão dos VectorDrawables. | `specs/004-identidade-juntaai/` |
 | P18 | 🟡 | **Atualizar sem desinstalar — assinatura fixa do APK**: publicada a v3.2.1-teste, a primeira assinada com a chave fixa (certificado `65f981…126f`; CI confere cada APK da `main`). Emulador: APK mais novo com a mesma chave instalou por cima mantendo o nome salvo; chave diferente é recusada. Quem tinha até a 3.2.0-teste desinstala uma última vez. **Falta**: confirmar num aparelho real que a próxima versão (3.2.2+, versionCode > 14) instala por cima da 3.2.1. Lembrete: backup de `~/.juntaai/juntaai-app.jks` e da senha. | `android/app/build.gradle`, `.github/workflows/ci.yml`, `scripts/criar-chave-assinatura.mjs` |
-| P19 | 🔴 | **Melhorias de UI/UX da análise crítica** das telas da feature 005 (Início, Criar sala, Entrar na sala): home com salas por perto ao vivo e carrossel de jogos, radar animado com o mascote na busca e QR como ação principal, jogo pré-selecionado e botão desabilitado neutro, números de jogadores corretos (Jogo da Velha mostra "1+"), descrições em até 2 linhas, selo de rede local, mascote em outras poses, cor por jogo. Prioridades e esforço na análise. **Em andamento como feature 006 (3.2.2)**: escopo = itens 2–9 (Início continua com só os dois botões, mais vivo; jogo pré-selecionado = último criado; poses novas do mascote). Especificação e plano prontos (`plan.md`, `research.md`, `data-model.md`, `contracts/central-ui.md`, `quickstart.md`); tarefas geradas (`tasks.md`, 23 tarefas: setup 2, fundação 6, US1 2, US2 2, US3 2, US4 3, polimento 6); próximo passo `/speckit-implement`. | `specs/005-navegacao-etapas/analise_critica.md`, `specs/006-polimento-central/` |
+| P19 | 🟡 | **Melhorias de UI/UX da análise crítica** (feature 006, **implementada na 3.2.2-teste**, itens 2–9): Início com selo "Rede local · sem internet", mascote e botões embaixo; Criar sala com o último jogo criado já selecionado, grade antes do nome, faixa de jogadores e descrição curta escritas por cada jogo, cor por jogo e botão inativo neutro; Entrar em fases (radar com o mascote → ajuda com QR como ação principal → lista em destaque) e endereço em "Outras formas de entrar"; poses novas do mascote (procurando, esperando, comemorando), animações que respeitam "reduzir movimento" e vibração curta. `npm test` e E2E de layout verdes; emulador conferido. **Falta**: dono aprovar as poses e a nova Entrar em 2 aparelhos reais (T023). Fora de escopo e ainda abertos: salas ao vivo no Início e carrossel de jogos (item 1). | `specs/006-polimento-central/` |
 
 ## Bugs conhecidos (a corrigir)
 
@@ -63,6 +63,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-06 — 3.2.2 (versionCode 15): feature 006 implementada (Início com selo e ações embaixo, Criar com jogo lembrado e cores por jogo, Entrar com radar/fases/QR principal, poses do mascote, animações com reduzir movimento, vibração; revisão independente com 6 correções) — avança P19 (falta aprovação em aparelhos) e P18 (primeira atualização por cima da 3.2.1).
 - 2026-12-06 — Spec 006: `/speckit-tasks` (23 tarefas por história) — avança P19.
 - 2026-12-06 — Spec 006: `/speckit-plan` (último jogo em `juntaai.lastGame`, metadados opcionais do plugin, cor por jogo da paleta, fases de Entrar com radar, poses SVG do mascote, vibração pela WebView com `VIBRATE`) — avança P19.
 - 2026-12-06 — Spec 006 (polimento de UI/UX da central, 3.2.2): `/speckit-specify` com as decisões do dono — avança P19.

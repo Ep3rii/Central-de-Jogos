@@ -28,6 +28,10 @@ export function catalog() {
     description: g.meta.description,
     minPlayers: g.meta.minPlayers,
     maxPlayers: g.meta.maxPlayers,
+    // Opcionais (feature 006): a central usa valores padrão quando ausentes.
+    playersLabel: g.meta.playersLabel,
+    shortDescription: g.meta.shortDescription,
+    color: g.meta.color,
   }));
 }
 

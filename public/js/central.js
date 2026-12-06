@@ -3,7 +3,7 @@
 // Cada etapa é um módulo { el, title, enter(state), leave(), pause?(), resume?() }.
 import { h, fill } from './ui.js';
 import { icon, mascot } from './icons.js';
-import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName } from './platform.js';
+import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName, haptic } from './platform.js';
 import { scannerOpen, closeScanner } from './qr-scanner.js';
 import { viewFromState, backAction, commitName, canProceed, MAX_NAME } from './central-nav.js';
 import { createCreateView } from './central-create.js';
@@ -64,9 +64,12 @@ const greeting = h('div.greeting', null, h('p.greeting-text', null, 'Olá, ', gr
 /** true enquanto o campo está aberto com um nome já salvo (estado "editando"). */
 let editing = false;
 
+// 006 (contracts/central-ui.md › Início): selo da rede local → mascote → saudação/nome em cima; as
+// ações ficam embaixo, onde o polegar alcança.
 const hero = h(
   'header.central-hero',
   null,
+  h('p.net-badge', null, icon('network'), 'Rede local · sem internet'),
   h(
     'div.hero-top',
     null,
@@ -137,21 +140,43 @@ const keepFocus = (e) => {
 };
 const createBtn = h(
   'button.primary.big.block',
-  { type: 'button', id: 'create-room', 'aria-describedby': 'my-name-hint', onmousedown: keepFocus, onclick: () => startFlow('criar') },
+  {
+    type: 'button',
+    id: 'create-room',
+    'aria-describedby': 'my-name-hint',
+    onmousedown: keepFocus,
+    onclick: () => {
+      haptic();
+      startFlow('criar');
+    },
+  },
   icon('plus'),
   'Criar sala'
 );
 const joinBtn = h(
   'button.big.block.join-btn',
-  { type: 'button', id: 'join-room', 'aria-describedby': 'my-name-hint', onmousedown: keepFocus, onclick: () => startFlow('entrar') },
+  {
+    type: 'button',
+    id: 'join-room',
+    'aria-describedby': 'my-name-hint',
+    onmousedown: keepFocus,
+    onclick: () => {
+      haptic();
+      startFlow('entrar');
+    },
+  },
   icon('enter'),
   'Entrar na sala'
 );
+
+/** Dica ao lado dos botões inativos: diz o que falta (FR-008). */
+const actionHint = h('p.action-hint', { hidden: true }, icon('user'), 'Digite seu nome para começar');
 
 function updateStartButtons() {
   const ok = canProceed(nameField.hidden ? savedName() : commitName(nameInput.value, savedName()));
   createBtn.disabled = !ok;
   joinBtn.disabled = !ok;
+  actionHint.hidden = ok;
   nameHint.textContent = ok ? 'Aparece para a galera e dá nome à sua sala.' : 'Digite seu nome para continuar';
 }
 
@@ -167,7 +192,7 @@ function startFlow(view) {
 const noticeSlot = h('div.notice-slot');
 
 const inicioView = {
-  el: h('div.screen-body', null, noticeSlot, hero, h('div.start-actions', null, createBtn, joinBtn)),
+  el: h('div.screen-body', null, noticeSlot, hero, h('div.home-actions.start-actions', null, actionHint, createBtn, joinBtn)),
   title: null,
   enter() {
     renderName();
@@ -326,7 +351,8 @@ if (window.visualViewport) {
     fullByWidth.set(w, full);
     const el = document.activeElement;
     const editing = el instanceof HTMLInputElement;
-    if (Math.abs(w - lastWidth) > 1) {
+    const rotated = Math.abs(w - lastWidth) > 1;
+    if (rotated) {
       // Girou: sem campo em edição a barra fixa volta já; com o teclado aberto, espera ele fechar.
       lastWidth = w;
       if (!editing) document.body.classList.remove('typing');
@@ -335,8 +361,9 @@ if (window.visualViewport) {
       el.blur();
       return;
     }
-    // Teclado aberto (ou girou com ele aberto): o campo em edição continua à vista.
-    if (editing && height < full - 60) {
+    // Teclado aberto (ou girou com ele aberto — a altura cheia da nova largura ainda é desconhecida):
+    // o campo em edição continua à vista (006: o nome da sala fica abaixo da grade).
+    if (editing && (rotated || height < full - 60)) {
       clearTimeout(keepTimer);
       keepTimer = setTimeout(() => {
         if (document.activeElement === el) el.scrollIntoView({ block: 'center', inline: 'nearest' });

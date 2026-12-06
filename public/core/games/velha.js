@@ -188,6 +188,9 @@ export const meta = {
   description: 'O clássico 3×3: complete uma linha de X ou de O antes do adversário. Mesas simultâneas, escolha do host ou quem ganha fica.',
   minPlayers: 1,
   maxPlayers: 200,
+  playersLabel: 'Em duplas por mesa ou contra o computador',
+  shortDescription: 'O clássico 3×3, com várias mesas ao mesmo tempo.',
+  color: 'orange',
   options: [],
 };
 
