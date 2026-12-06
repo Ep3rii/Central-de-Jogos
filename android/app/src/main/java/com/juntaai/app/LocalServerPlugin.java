@@ -1,4 +1,4 @@
-package com.centraldejogos.app;
+package com.juntaai.app;
 
 import android.app.Activity;
 import android.content.Context;

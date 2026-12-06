@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.1.1
+**Última atualização:** 2026-12-05 — versão 2.2.0
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -27,6 +27,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-05 | **Identificador do app `com.juntaai.app`** (decisão do dono do produto, v2.2.0): `applicationId`, `namespace`, `appId` do Capacitor, pacote Java (`com.juntaai.app`) e ações da notificação renomeados. Instala como app novo: é preciso desinstalar o antigo (`com.centraldejogos.app`); dados locais não migram. Identificadores internos do protocolo (NSD `_centraljogos._tcp`, `app: "central-de-jogos"`) mantidos para a descoberta entre aparelhos continuar funcionando. |
 | 2026-12-05 | **Verificação da feature 004 (JuntaAí)** — revisão em 4 frentes (código web, Android, licenças/segurança, teste visual no emulador): sem regressões funcionais. Corrigidos 7 achados visuais: rodapé fixo da central cobria o campo "Digitar endereço" com o teclado aberto (agora some enquanto um campo tem foco); avisos por cima do rodapé; margens do cabeçalho anuladas por regra antiga; ícone colado ao texto nos títulos de janelas; aba "Minha jogada" quebrando em 360 px; linha P16 fora da tabela; linha de copyright repetida no OFL da Nunito. |
 | 2026-12-05 | **Segurança do histórico:** um commit da feature 004 trazia o link privado `Claude-Session` na mensagem (só abre com o login do dono; mantido no histórico para não reescrever a `main`). Prevenção: hook `.githooks/commit-msg` bloqueia links de sessão e e-mails pessoais em mensagens de commit; regra no `CLAUDE.md`; branch mesclada apagada e exclusão automática de branches ativada. |
 | 2026-12-05 | **P7 — o host também joga:** botão "🎮 Jogar também" no lobby e na barra do jogo; o host entra na própria sala como jogador (validado pelo servidor como qualquer outro); abas "🎛️ Painel" / "🎮 Minha jogada" em celulares e lado a lado em telas largas; botão BINGO da tela embutida logo abaixo da bola. Corrigido na validação: o jogador do host "desconectava" após ~35 s no app (faltava o sinal de vida no transporte local). |
@@ -56,6 +57,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Versão 2.2.0: identificador do app `com.juntaai.app` (instala como app novo; desinstalar o antigo); README e spec 004 atualizados; pré-lançamento `v2.2.0-teste`.
 - 2026-12-05 — Versão 2.1.1: correções da verificação da feature 004 (rodapé x teclado, avisos, margens, títulos, abas) e hook `commit-msg` contra dados privados em mensagens; pré-lançamento `v2.1.1-teste`.
 - 2026-12-05 — Versão 2.1.0 (feature 004): o app passa a se chamar **JuntaAí** — mascote e ícone próprios (adaptativo, temático e PNGs), splash, paleta marinho/laranja/amarelo, fontes Fredoka e Nunito vendorizadas (OFL, registradas no `LICENSE`), ícones SVG no lugar de emojis, central com jogo selecionável e rodapé fixo "Criar sala" / "Entrar numa sala · N por perto", QR do host em cartão creme, Bingo nas cores da marca, `icon.svg` opcional por jogo no contrato de plugin e tipo `font/woff2` nos servidores Node e Android — abre P16.
 - 2026-12-05 — Spec 003: no Dominó (modo 100 pontos), cada peça vale a multiplicação das pontas, também no jogo trancado (decisão do dono do produto, com simulação de duração) — avança P9.

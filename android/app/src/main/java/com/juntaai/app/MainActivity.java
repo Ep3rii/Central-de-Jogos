@@ -1,4 +1,4 @@
-package com.centraldejogos.app;
+package com.juntaai.app;
 
 import android.content.pm.PackageManager;
 import android.graphics.Color;

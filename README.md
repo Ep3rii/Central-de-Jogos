@@ -32,7 +32,9 @@ Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-jun
 ## Usar o app (Android 8+)
 
 1. Instale o APK (`app-debug.apk`, veja [Gerar o APK](#gerar-o-apk)) — permita "instalar apps
-   desconhecidos" quando o Android pedir.
+   desconhecidos" quando o Android pedir. O app é identificado como **`com.juntaai.app`**. Se você
+   tinha uma versão anterior à 2.2.0 (identificador antigo `com.centraldejogos.app`), desinstale-a:
+   as duas aparecem lado a lado e o nome salvo na antiga não é transferido.
 2. Abra o app e, no Android 17+, permita **Dispositivos próximos / rede local** — sem isso as salas
    não são encontradas.
 3. **Host**: informe seu nome → escolha o jogo e toque em **Criar sala** (rodapé da central). O painel mostra o QR code e o

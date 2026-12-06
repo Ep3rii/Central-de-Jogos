@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">JuntaAí</string>
     <string name="title_activity_main">JuntaAí</string>
-    <string name="package_name">com.centraldejogos.app</string>
-    <string name="custom_url_scheme">com.centraldejogos.app</string>
+    <string name="package_name">com.juntaai.app</string>
+    <string name="custom_url_scheme">com.juntaai.app</string>
 </resources>

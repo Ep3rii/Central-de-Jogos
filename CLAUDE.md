@@ -22,7 +22,7 @@ Central de jogos para celulares em rede local (pt-BR). App Android (Capacitor) e
 
 - `public/core/` — núcleo compartilhado (sala, API, regras dos jogos). Sem APIs exclusivas do Node.
 - `public/` — telas (central `index.html`, `host.html`, `play.html`) e clientes dos jogos.
-- `android/app/src/main/java/com/centraldejogos/app/LocalServerPlugin.java` — servidor HTTP/SSE/NSD.
+- `android/app/src/main/java/com/juntaai/app/LocalServerPlugin.java` — servidor HTTP/SSE/NSD.
 - `server/` — host Node.js (adaptador do núcleo).
 - Contratos: `specs/001-central-jogos-bingo/contracts/`, `specs/002-app-android/contracts/`.
 

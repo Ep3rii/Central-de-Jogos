@@ -1,4 +1,4 @@
-package com.centraldejogos.app;
+package com.juntaai.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -29,8 +29,8 @@ public class HostService extends Service {
     private static final String TAG = "HostService";
     static final String CHANNEL_ID = "sala";
     static final int NOTIFICATION_ID = 4210;
-    static final String ACTION_START = "com.centraldejogos.app.HOST_START";
-    static final String ACTION_CLOSE = "com.centraldejogos.app.HOST_CLOSE";
+    static final String ACTION_START = "com.juntaai.app.HOST_START";
+    static final String ACTION_CLOSE = "com.juntaai.app.HOST_CLOSE";
     static final String EXTRA_NAME = "serviceName";
 
     /** Called on the main thread when the user taps "Fechar sala" (or removes the task). */

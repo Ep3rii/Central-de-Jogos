@@ -12,8 +12,12 @@ a adaptação cobre tudo o que é visual."
 
 ## Decisões do dono do produto
 
-- Nome do app: **JuntaAí**, com "Aí" em laranja no logotipo. O ID do pacote Android
-  (`com.centraldejogos.app`) e o nome do repositório **não mudam** (instalações e CI continuam).
+- Nome do app: **JuntaAí**, com "Aí" em laranja no logotipo. O nome do repositório não muda.
+- ID do pacote Android: **`com.juntaai.app`** (decisão posterior, v2.2.0, substitui
+  `com.centraldejogos.app`). Como o Android identifica o app pelo ID, a versão 2.2.0 instala como um
+  app novo: é preciso desinstalar o app antigo, e dados locais dele (nome salvo) não são migrados.
+  Identificadores internos do protocolo (tipo NSD `_centraljogos._tcp`, `app: "central-de-jogos"` em
+  `/api/room`) continuam iguais para não quebrar a descoberta entre aparelhos.
 - Escopo: tudo o que é visual (central, painel do host, tela do jogador, Bingo, ícone e splash).
 - Símbolo: mascote celular-host com braços e pernas, jogadores em arco ao redor (bolinhas simples).
 - Paleta: marinho `#141B2D`, laranja `#FF6A3D`, amarelo-sol `#FFC24A` (terciária), creme `#F4F1EA`.
