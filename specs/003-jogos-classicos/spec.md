@@ -18,7 +18,7 @@ de cada jogo e arte própria.
 | Jogo | Jogadores | Tipo |
 | --- | --- | --- |
 | Jogo da Velha | 2 | turnos, tabuleiro 3×3 |
-| Jogo da Forca | 2+ (um escolhe a palavra ou o banco de palavras) | adivinhação |
+| Jogo da Forca | 1+ (palavra do banco ou escolhida por um jogador) | adivinhação |
 | Quatro em Linha | 2 | turnos, grade 7×6 com gravidade |
 | Reversi | 2 | turnos, tabuleiro 8×8 |
 | Damas | 2 | turnos, tabuleiro 8×8 |
@@ -28,6 +28,19 @@ de cada jogo e arte própria.
 | Dominó | 2 a 4 | turnos, mãos ocultas |
 | Ludo | 2 a 4 | turnos, dado |
 | Xadrez | 2 | turnos, tabuleiro 8×8 |
+
+## Clarifications
+
+### Session 2026-12-05
+
+- Q: Como formar as partidas de 2 jogadores com mais de 2 pessoas na sala? → A: Os três modos (mesas simultâneas, escolha do host, quem ganha fica), à escolha do host (registrado no /speckit-specify).
+- Q: Como funcionam os quebra-cabeças na sala? → A: Modos corrida e livre, à escolha do host (registrado no /speckit-specify).
+- Q: Quais jogos têm adversário computador? → A: Todos os jogos de duas pessoas, incluindo Xadrez, nos níveis fácil, médio e difícil (registrado no /speckit-specify).
+- Q: O plano técnico cobre os 11 jogos ou só a primeira etapa? → A: Só a etapa 1 (base de partidas + Jogo da Velha + computador); cada jogo seguinte ganha seu próprio ciclo de plano e tarefas.
+- Q: Nas Damas, regra oficial brasileira ou regra caseira? → A: As duas, à escolha do host ao iniciar (padrão: oficial).
+- Q: No Dominó, quem não tem peça passa a vez ou compra do monte? → A: Com 4 (duplas) passa a vez; com 2 ou 3, compra do monte até poder jogar e passa quando o monte acabar. Vence a rodada quem bater (jogar todas as peças da mão); a partida é decidida por acúmulo, à escolha do host: vencer 6 rodadas ou somar 100 pontos (soma das peças que sobraram nas mãos dos adversários).
+- Q: Na Forca com várias pessoas, palpites em turnos ou livres (todos ao mesmo tempo)? → A: Os dois modos, à escolha do host ao iniciar (padrão: turnos).
+- Q: No Ludo, a peça sai da base só com 6 ou também com 1, e as barreiras valem? → A: Sai só com 6; barreiras desligadas por padrão, com opção do host para ativá-las.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -115,13 +128,20 @@ desenho da forca, as letras usadas e o fim de jogo.
    **Then** todas as variantes acentuadas da letra são reveladas.
 2. **Given** 6 erros, **Then** a rodada termina e a palavra é revelada.
 3. **Given** um jogador que escolheu a palavra, **Then** ele não pode adivinhar nessa rodada.
+4. **Modo turnos** (padrão): **Given** a vez de um jogador, **Then** só ele pode palpitar; os demais
+   veem de quem é a vez.
+5. **Modo livre**: **Given** dois jogadores que tocam a mesma letra certa quase ao mesmo tempo,
+   **Then** o host aceita o primeiro que chegar e só ele pontua; **Given** a palavra completa,
+   **Then** vence quem tiver mais pontos na rodada (empate: vitória compartilhada).
 
 ---
 
 ### User Story 4 - Damas e Batalha Naval (Priority: P2)
 
-**Damas**: regras brasileiras (tabuleiro 8×8, captura obrigatória, peças capturam para trás, dama
-anda várias casas, deve-se capturar o maior número de peças possível). **Batalha Naval**: cada
+**Damas**: duas variantes à escolha do host ao iniciar: **oficial** (padrão, regras da Confederação
+Brasileira de Damas: captura obrigatória e da maior quantidade, dama voadora) e **caseira** (dama
+anda uma casa por vez e captura só a peça vizinha; captura obrigatória, mas sem exigir a maior
+quantidade). **Batalha Naval**: cada
 jogador posiciona sua frota em segredo numa grade 10×10 e os dois se alternam disparando.
 
 **Why this priority**: Regras mais longas, mas muito conhecidos. A Batalha Naval exercita a
@@ -133,13 +153,18 @@ nas Damas, e acertos, afundamentos e vitória na Batalha Naval.
 **Acceptance Scenarios**:
 
 1. **Damas**: **Given** uma captura disponível, **When** o jogador tenta um movimento simples,
-   **Then** ele é recusado com o aviso "captura obrigatória".
+   **Then** ele é recusado com o aviso "captura obrigatória" (nas duas variantes).
 2. **Damas**: **Given** uma pedra que termina o lance na última fileira, **Then** ela vira dama;
    **Given** uma pedra que passa pela última fileira durante uma captura múltipla e continua
    capturando, **Then** ela não é promovida.
 3. **Batalha Naval**: **Given** a fase de posicionamento, **Then** cada jogador posiciona os navios
    (sem sobreposição nem fora da grade) e só vê a própria frota durante toda a partida.
 4. **Batalha Naval**: **Given** todos os navios de um jogador afundados, **Then** o adversário vence.
+5. **Damas (caseira)**: **Given** a variante caseira, **When** existem capturas de quantidades
+   diferentes, **Then** o jogador pode escolher qualquer uma; **Given** uma dama, **Then** ela só anda
+   ou captura a uma casa de distância.
+6. **Damas**: **Given** uma partida iniciada, **Then** a variante escolhida aparece na tela de todos e
+   em "Como jogar".
 
 ---
 
@@ -176,10 +201,12 @@ movimentos, contagem de tempo e detecção de conclusão.
 
 ### User Story 6 - Dominó e Ludo (Priority: P3)
 
-**Dominó**: duplo-seis (28 peças), 2 a 4 jogadores (com 4, em duplas), regra brasileira de passar a
-vez sem comprar quando não há peça e o jogo fecha quando ninguém pode jogar. **Ludo**: 2 a 4
-jogadores, dado de seis faces, sair da casa com 6, capturar peça adversária manda-a de volta,
-vence quem leva as quatro peças ao centro.
+**Dominó**: duplo-seis (28 peças), 2 a 4 jogadores (com 4, em duplas). Com 4, quem não tem peça
+passa a vez; com 2 ou 3, compra do monte até poder jogar. Vence a rodada quem bater (jogar todas as
+peças da mão); a partida é decidida por acúmulo (6 rodadas vencidas ou 100 pontos, à escolha do
+host). **Ludo**: 2 a 4
+jogadores, dado de seis faces, sair da base só com 6, capturar peça adversária manda-a de volta,
+barreiras opcionais (desligadas por padrão), vence quem leva as quatro peças ao centro.
 
 **Why this priority**: Até quatro jogadores numa mesma partida e mais regras de exceção; dependem da
 base de partidas (US1) estar madura.
@@ -188,10 +215,20 @@ base de partidas (US1) estar madura.
 
 **Acceptance Scenarios**:
 
-1. **Dominó**: **Given** uma mão sem peça que encaixe, **Then** o jogador passa a vez; **Given** o
-   jogo trancado, **Then** vence a dupla (ou jogador) com menos pontos na mão.
-2. **Ludo**: **Given** o dado, **Then** ele é sorteado pelo host (nunca no celular do jogador) e
+1. **Dominó**: **Given** 4 jogadores e uma mão sem peça que encaixe, **Then** o jogador passa a vez;
+   **Given** 2 ou 3 jogadores e uma mão sem peça que encaixe, **Then** o jogador compra do monte até
+   poder jogar e só passa quando o monte acabar; **Given** o jogo trancado, **Then** vence a rodada a
+   dupla (ou jogador) com menos pontos na mão.
+2. **Dominó**: **Given** um jogador que joga sua última peça, **Then** ele (ou a dupla) vence a
+   rodada; **Given** o modo "6 rodadas", **Then** vence a partida quem vencer 6 rodadas primeiro;
+   **Given** o modo "100 pontos", **Then** quem vence a rodada soma os pontos das peças que sobraram
+   nas mãos dos adversários e vence a partida quem chegar a 100 primeiro.
+3. **Ludo**: **Given** o dado, **Then** ele é sorteado pelo host (nunca no celular do jogador) e
    aparece para todos; **Given** um 6, **Then** o jogador joga de novo.
+4. **Ludo**: **Given** todas as peças de um jogador na base e um resultado diferente de 6, **Then** a
+   vez passa; **Given** barreiras desligadas (padrão), **When** duas peças da mesma cor estão na mesma
+   casa, **Then** as outras peças podem passar por elas; **Given** barreiras ligadas, **Then**
+   nenhuma peça passa nem captura ali.
 
 ---
 
@@ -241,8 +278,9 @@ jogadas legais e responde em até 2 s.
    **Then** a partida começa sem precisar de outro aparelho.
 2. **Given** qualquer nível, **Then** o computador só faz jogadas legais e responde em até 2 s
    (até 5 s no Xadrez difícil).
-3. **Given** o nível fácil, **Then** um iniciante consegue vencer; **Given** o difícil, **Then** o
-   computador nunca perde no Jogo da Velha e vence com folga jogadores casuais nos demais.
+3. **Given** os três níveis, **Then** eles seguem a ordenação do FR-010c (o difícil vence o médio e
+   o médio vence o fácil em pelo menos 70% das partidas automáticas); no Jogo da Velha, os níveis
+   médio e difícil nunca perdem.
 
 ### Edge Cases
 
@@ -337,16 +375,26 @@ jogadas legais e responde em até 2 s.
   começam. Jogada válida só se virar peças; passe automático. Fim com o tabuleiro cheio ou quando
   nenhum dos dois pode jogar; vence quem tiver mais peças e, com quantidades iguais, é empate.
 - **FR-014 (Jogo da Forca)**: palavra do banco de palavras em português (por categoria) ou digitada
-  por um jogador; 6 erros. Os adivinhadores jogam em turnos, um palpite por vez; na sua vez, o
-  jogador escolhe uma letra ou chuta a palavra inteira. Chute certo vence a rodada; chute errado
-  conta 1 erro e tira esse jogador da rodada. Letra já usada é recusada e não conta erro. Vence quem
-  completar a palavra; com 6 erros, a rodada termina sem vencedor e a palavra é revelada. A letra
+  por um jogador; 6 erros por rodada, compartilhados pelo grupo. O host escolhe o modo ao iniciar:
+  **Turnos** (padrão): um palpite por vez, na ordem dos jogadores; na sua vez, o jogador escolhe uma
+  letra ou chuta a palavra inteira. Chute certo vence a rodada; chute errado conta 1 erro e tira esse
+  jogador da rodada. Vence quem completar a palavra. **Livre**: todos palpitam ao mesmo tempo; o host
+  aceita os palpites na ordem em que chegam. Cada letra certa vale 1 ponto por ocorrência na palavra
+  para quem a enviou primeiro; letra errada conta 1 erro para o grupo e deixa quem errou 3 s sem
+  poder palpitar; chute da palavra certo vale 3 pontos e completa a palavra, chute errado conta 1 erro
+  e tira esse jogador da rodada. Ao completar a palavra, vence quem tiver mais pontos na rodada
+  (empate: vitória compartilhada). Nos dois modos: letra já usada é recusada e não conta erro; com 6
+  erros, a rodada termina sem vencedor e a palavra é revelada. A letra
   base revela as variantes acentuadas e o C revela o Ç. Espaços e hífens aparecem desde o início, e
   palavras digitadas aceitam só letras, espaço e hífen. A Forca é jogada pela sala toda numa única
   rodada e não usa os modos do FR-010a nem o adversário computador. Com palavra do banco, todos
   adivinham e um jogador pode jogar sozinho; com palavra digitada, o papel de quem escolhe a palavra
   passa para o próximo jogador a cada rodada.
-- **FR-015 (Damas)**: regras da Confederação Brasileira de Damas: 8×8, 12 pedras por jogador nas
+- **FR-015 (Damas)**: o host MUST escolher a variante ao iniciar: **oficial** (padrão) ou
+  **caseira**. **Caseira**: igual à oficial, exceto que a dama anda uma casa por vez na diagonal (para
+  a frente ou para trás) e captura só a peça vizinha, e a captura é obrigatória mas o jogador escolhe
+  qual sequência fazer, sem a lei da quantidade. O computador joga nas duas variantes. **Oficial**:
+  regras da Confederação Brasileira de Damas: 8×8, 12 pedras por jogador nas
   casas escuras das três primeiras fileiras; brancas começam. A pedra anda uma casa na diagonal para
   a frente e captura para a frente e para trás; a dama é voadora. A captura é obrigatória e da maior
   quantidade (pedra e dama valem o mesmo; entre sequências com a mesma quantidade, o jogador
@@ -368,19 +416,26 @@ jogadas legais e responde em até 2 s.
   dados não podem ser alterados. Anotações (lápis); o destaque de conflitos marca só números
   repetidos na mesma linha, coluna ou bloco, sem comparar com a solução; cronômetro.
 - **FR-019 (Dominó)**: duplo-seis, 2 a 4 jogadores, 7 peças por jogador; com 4, duplas com os
-  parceiros frente a frente. As peças não distribuídas ficam fora do jogo (passe sem compra).
-  **Saída**: na primeira mão começa quem tem a sena (6-6) ou, se ninguém tiver, a maior carroça; nas
-  seguintes, quem bateu na mão anterior. **Batida**: simples 1 ponto, carroça 2, lá-e-lô 3,
-  cruzada 4. **Jogo trancado**: a dupla (ou jogador) com a menor soma de pontos na mão marca 1 ponto;
-  em empate, ninguém pontua e começa a próxima mão quem trancou. Vence a partida quem chegar primeiro
-  à pontuação definida pelo host (padrão 6).
+  parceiros frente a frente. **Sem peça para jogar**: com 4 jogadores (todas as peças distribuídas),
+  passa a vez; com 2 ou 3, compra do monte, uma peça por vez, até poder jogar, e só passa quando o
+  monte acabar. O monte é informação oculta (espectadores e host veem só quantas peças restam).
+  **Saída**: na primeira rodada começa quem tem a sena (6-6) ou, se ninguém tiver, a maior carroça;
+  nas seguintes, quem venceu a rodada anterior. **Vitória na rodada**: bater, isto é, jogar todas as
+  peças da mão. **Jogo trancado** (ninguém pode jogar nem comprar): vence a rodada a dupla (ou
+  jogador) com a menor soma de pontos nas mãos; em empate, ninguém vence a rodada e começa a próxima
+  quem trancou. **Partida** (por acúmulo, o host escolhe o modo ao iniciar): **6 rodadas**, vence quem
+  vencer 6 rodadas primeiro (padrão); ou **100 pontos**, a cada rodada o vencedor soma os pontos
+  (soma dos números) das peças que sobraram nas mãos dos adversários, e vence quem chegar a 100
+  primeiro.
 - **FR-020 (Ludo)**: 2 a 4 jogadores, quatro peças cada; começa quem tirar o maior número no dado.
   Com 6, o jogador escolhe entre tirar uma peça da base ou andar com outra, e joga de novo; três 6
   seguidos fazem perder a vez. Para entrar no centro é preciso o número exato. Sem movimento
   possível, a vez passa automaticamente. Parar numa casa com peça adversária a manda de volta para a
-  base, exceto nas casas seguras (a casa de saída de cada cor e as casas marcadas com estrela). Duas
-  peças da mesma cor na mesma casa formam uma barreira que nenhuma peça pode passar nem capturar. A
-  partida termina quando o primeiro jogador leva as quatro peças ao centro.
+  base, exceto nas casas seguras (a casa de saída de cada cor e as casas marcadas com estrela). Uma
+  peça só sai da base com 6. **Barreiras** (opção do host ao iniciar, desligadas por padrão): quando
+  ligadas, duas peças da mesma cor na mesma casa formam uma barreira que nenhuma peça pode passar nem
+  capturar; quando desligadas, as peças passam normalmente. A partida termina quando o primeiro
+  jogador leva as quatro peças ao centro.
 - **FR-021 (Xadrez)**: regras oficiais completas (movimentos, roque, *en passant*, promoção, xeque,
   mate, afogamento, repetição tripla, 50 lances, material insuficiente, desistência e empate por
   acordo) e relógio opcional (ex.: 5, 10 ou 15 min por jogador). Repetição tripla e 50 lances:
@@ -396,6 +451,8 @@ jogadas legais e responde em até 2 s.
 - **Placar da sessão**: vitórias, derrotas e empates por jogador e por jogo enquanto a sala existir.
 - **Banco de palavras** (Forca): palavras em português agrupadas por categoria.
 - **Desafio** (Sudoku, Resta Um): configuração inicial, nível, tempo de cada jogador.
+- **Rodada e partida de Dominó**: cada rodada termina com uma batida ou com o jogo trancado; a partida
+  acumula rodadas vencidas ou pontos por jogador/dupla até a meta do modo escolhido.
 
 ## Success Criteria *(mandatory)*
 
@@ -432,7 +489,13 @@ jogadas legais e responde em até 2 s.
   Ludo → Xadrez. A etapa 1 inclui os três modos de formar partidas; cada etapa de jogo de duas
   pessoas inclui o computador nos três níveis; a etapa dos quebra-cabeças inclui os modos corrida e
   livre.
-- **Variantes regionais**: Damas e Dominó seguem as regras mais comuns no Brasil; outras variantes
+- **Planejamento em fatias**: esta especificação vale para os 11 jogos, mas o planejamento técnico
+  e as tarefas são feitos por etapa. O primeiro ciclo de plano e tarefas cobre só a etapa 1 (base de
+  partidas com os três modos, mesas e espectadores, placar da sessão, Jogo da Velha e computador nos
+  três níveis). Cada jogo seguinte ganha seu próprio ciclo de plano e tarefas, reaproveitando a base.
+- **Variantes regionais**: Damas têm as variantes oficial e caseira (FR-015); o Dominó tem os modos
+  de partida "6 rodadas" e "100 pontos" e compra do monte só com 2 ou 3 jogadores (FR-019); a Forca
+  tem os modos turnos e livre (FR-014); o Ludo tem barreiras opcionais (FR-020); outras variantes
   ficam para depois.
 - **Banco de palavras da Forca**: lista própria em português, sem palavrões, com categorias (ex.:
   animais, frutas, países, objetos).

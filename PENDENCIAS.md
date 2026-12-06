@@ -14,7 +14,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | --- | --- | --- | --- |
 | P2 | 🔴 | **Build de release assinado** (keystore fora do repositório, senhas em variáveis de ambiente) e preparação para a Play Store (política de privacidade, ícones, capturas). Hoje só existe APK de debug. | `android/app/build.gradle` |
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
-| P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: especificação escrita, esclarecida e revisada (`specs/003-jogos-classicos/spec.md`): Jogo da Velha, Forca, Quatro em Linha, Reversi, Damas, Batalha Naval, Resta Um, Sudoku, Dominó, Ludo e Xadrez, com mesas/espectadores, 3 modos de formar partidas, modos corrida/livre e computador em 3 níveis. Próximo passo: `/speckit-plan`. | `specs/003-jogos-classicos/` |
+| P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: especificação escrita, esclarecida, revisada e com `/speckit-clarify` concluído (`specs/003-jogos-classicos/spec.md`): Jogo da Velha, Forca, Quatro em Linha, Reversi, Damas, Batalha Naval, Resta Um, Sudoku, Dominó, Ludo e Xadrez, com mesas/espectadores, 3 modos de formar partidas, modos corrida/livre e computador em 3 níveis. Próximo passo: `/speckit-plan` da etapa 1 (base de partidas + Jogo da Velha + computador); cada jogo seguinte terá seu próprio ciclo. | `specs/003-jogos-classicos/` |
 
 ## Bugs conhecidos (a corrigir)
 
@@ -53,6 +53,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-05 — Spec 003: `/speckit-clarify` com o dono do produto (plano em fatias; Damas oficial + caseira; Dominó com compra só com 2–3, partida por 6 rodadas ou 100 pontos; Forca em turnos ou livre; Ludo sai só com 6 e barreiras opcionais) — avança P9.
 - 2026-12-05 — Versão 2.0.6: o host também joga no mesmo aparelho (P7), com testes e validação no emulador; especificação da feature 003 (11 jogos clássicos) escrita, esclarecida com o dono do produto e revisada (26 melhorias) — resolve P7, avança P9.
 - 2026-12-05 — Versão 2.0.5: seletores sem texto vazando (rótulos curtos + explicação, seta própria, reticências), cabeçalho do host em telas estreitas; teste visual em 4 tamanhos de tela; pré-lançamento `v2.0.5-teste` — resolve P13.
 - 2026-12-05 — Versão 2.0.4 (endurecimento de segurança P11/P12) e pré-lançamento `v2.0.4-teste` no GitHub.
