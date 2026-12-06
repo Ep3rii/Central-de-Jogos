@@ -15,7 +15,7 @@ Nenhum CSS novo usa alturas fixas de outras barras (ex.: `69px`, `180px`, `176px
 
 `@media (orientation: landscape) and (max-height: 500px)`, presente em `app.css`,
 `games/bingo/style.css` e `games/velha/style.css`. Layout essencial não depende de `:has()`
-(WebViews antigas ignoram): usar classes definidas por JS.
+(WebViews antigas ignoram): usar classes definidas por JS (ex.: `has-board` posta por `match-ui.js`).
 
 Garantias por tela em LS (verificadas pelo E2E):
 
@@ -37,10 +37,20 @@ Garantias por tela em LS (verificadas pelo E2E):
 - `.host-play-pane` com `isolation: isolate`: nada de dentro pinta por cima do topo, da barra do
   jogo ou das abas. Barras aderentes do jogo embutido usam `top: 0` relativo à área.
 - Cada área guarda sua posição de rolagem ao trocar de aba.
+- `in-game` é controlada por uma função única que envolve toda troca de conteúdo da página do host
+  (lobby, sala encerrada, chave, erro): fora da visão de jogo, a página volta à rolagem normal.
+- Em LS: topo compacto + **uma** linha com a barra do jogo e as abas (título com reticências, botões
+  só ícone, abas na mesma linha), somando ≤ 90 px a 360 px de altura (cumpre os 25%).
 - Garantia (E2E): rolando cada área até o fim, em 360×740, 740×360, 412×915, 800×1280 e 1280×800,
   `elementsFromPoint` sobre topo/barra/abas nunca devolve um nó de dentro das áreas, as áreas não se
   intersectam e a página não rola (`scrollHeight <= innerHeight`).
 - Sobreposições fixas (janelas, avisos, celebração do Bingo) ficam fora da área isolada.
+
+## Criar sala
+
+- A grade rola junto com a página; o botão de confirmar fica numa barra fixa embaixo.
+- Garantia (E2E, catálogo simulado com 12 jogos a 360×740): ≥ 2 colunas, grade ≤ 3 alturas de tela,
+  `#confirm-create` visível.
 
 ## Status da busca e cartões de sala
 
@@ -48,4 +58,11 @@ Garantias por tela em LS (verificadas pelo E2E):
 - `.search-status`: uma linha (erro até 2 linhas), plural correto, `role="status"`.
 - Dicas em `<details>` recolhível; cabeçalho do painel quebra linha ou mostra só o ícone de
   atualizar abaixo de 360 px.
-- Garantia (E2E): nome de sala de 40 caracteres a 320 px sem estouro horizontal.
+- Garantia (E2E, com o app simulado): nome de sala de 40 caracteres a 320 px sem estouro horizontal.
+
+## E2E
+
+`tests/e2e/layout.mjs` (fora do `npm test`; nunca `*.test.mjs`) visita `/central`, `/host` e `/` no
+host Node; os estados só do app (lista de salas, status, `#room-name`) usam um app simulado
+(`window.Capacitor` + `LocalServer` falso, `/api/room` por `page.route`). Capturas em
+`tests/e2e/out/` (ignorada pelo git).

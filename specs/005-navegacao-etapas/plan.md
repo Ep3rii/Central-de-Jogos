@@ -37,7 +37,8 @@ mudança prevista).
 
 **Testing**: `node --test` (unidade: `central-nav`, `rooms-discovery`); E2E de layout com
 Playwright/Chromium fora do `npm test` (script `tests/e2e/layout.mjs`, usa `playwright-core` se
-estiver disponível, sem entrar nas dependências do projeto); emulador Android e 2 aparelhos reais.
+estiver disponível, sem entrar nas dependências do projeto; simula o app para os estados só do app;
+capturas em `tests/e2e/out/`, ignorada pelo git); emulador Android e 2 aparelhos reais.
 
 **Target Platform**: app Android (WebView, edge-to-edge) e navegador dos jogadores; host Node para
 desenvolvimento.
@@ -118,8 +119,8 @@ tests/
 ```
 
 **Structure Decision**: mantém a estrutura atual (núcleo em `public/core/`, telas em `public/`).
-A central ganha módulos por visão e dois módulos sem DOM; nenhum arquivo do núcleo, do servidor
-Node ou do Android muda (exceto, se preciso, nada além de CSS/JS das telas).
+A central ganha módulos por visão e dois módulos sem DOM; sem mudança de comportamento no núcleo, no
+servidor Node ou no Android — só a troca de versão (`api.js`, `build.gradle`, `package.json`).
 
 ## Fases de implementação (para `/speckit-tasks`)
 

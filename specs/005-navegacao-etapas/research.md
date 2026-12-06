@@ -40,7 +40,8 @@ linha são da 3.1.0.
 - **Decision**: `public/js/central-nav.js` (puro): `viewFromState`, `backAction`, `canProceed`,
   `commitName`, `suggestedRoomName`, `finalRoomName`, `initialGame`, `createTarget`,
   `searchStatusText`, `playersText`. `public/js/rooms-discovery.js`: `createDiscovery({server,
-  listen, fetch, timers, onChange})` com `start/stop/restart/rooms/knownNames` e a lógica atual de
+  listen, fetch, timers, isVisible, onChange, probe})` com `start/stop/restart/rooms/knownNames`
+  (`probe: false` = só nomes anunciados, sem sondar) e a lógica atual de
   sondagem (`/api/room` com 3 s, `seq`, 3 falhas removem, atualização a cada 8 s), injetável para
   `node --test` com plugin e `fetch` falsos. `central.js` vira a casca (montagem, roteador, ouvintes).
 - **Rationale**: a constituição (VI) pede testes com `node --test`; `central.js` importa módulos que
@@ -52,7 +53,7 @@ linha são da 3.1.0.
 - **Decision**: a lista de salas por perto (com sondagem `/api/room`) roda só enquanto Entrar está
   aberta e visível; volta a zero ao reabrir. Criar, no app, roda uma busca curta (~3 s) só de nomes
   anunciados (sem sondar), para sugerir "Sala de <nome>" sem repetir; os nomes da última sessão de
-  Entrar ficam em `sessionStorage`. A sugestão é recalculada enquanto o usuário não editou o campo, e
+  Entrar ficam em `sessionStorage` (`juntaai.seenRooms`). A sugestão é recalculada enquanto o usuário não editou o campo, e
   o nome final passa por `uniqueRoomName` ao confirmar. O contador " · N por perto" do botão do
   início sai (exigiria busca no início).
 - **Rationale**: resolve o conflito entre FR-004 (evitar nomes já vistos) e FR-008 (busca só em

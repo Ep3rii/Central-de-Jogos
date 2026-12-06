@@ -61,6 +61,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-06 — Spec 005: correções do `/speckit-analyze` (19 achados: barras do host numa linha em paisagem, app simulado no E2E, citações de campos, ordem das tarefas de CSS, SC-004 mensurável, `juntaai.seenRooms`, versionCode 13) — avança P17.
 - 2026-12-06 — Spec 005: `/speckit-tasks` (26 tarefas por história) — avança P17.
 - 2026-12-06 — Spec 005: `/speckit-plan` (página única com etapas no histórico, busca só em Entrar, casca com rolagem por área no host, faixa de paisagem baixa) — avança P17.
 - 2026-12-06 — Spec 005 (navegação em etapas + correções de layout do teste): `/speckit-specify` — abre P17.

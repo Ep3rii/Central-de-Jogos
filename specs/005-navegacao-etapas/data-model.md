@@ -43,8 +43,9 @@ senão `finalRoomName` = nome limpo passado por `uniqueRoomName`. Guardado em
 | `info` | `/api/room` \| null | Sondagem com 3 s; atualizada a cada 8 s. |
 | `status`, `seq`, `fails` | — | 3 falhas seguidas removem a sala; `seq` descarta respostas velhas. |
 
-Vive só enquanto a etapa `entrar` está aberta e visível. A busca curta de Criar guarda só nomes
-(`knownNames`); os nomes da última busca de Entrar ficam em `sessionStorage`.
+Vive só enquanto a etapa `entrar` está aberta e visível. A busca curta de Criar (`probe: false`)
+guarda só nomes (`knownNames`); os nomes da última busca de Entrar ficam em `sessionStorage` na chave
+`juntaai.seenRooms` (lista de strings).
 
 ## StatusDaBusca (texto derivado)
 

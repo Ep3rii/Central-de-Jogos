@@ -19,11 +19,12 @@ final da sala com limite de 40 e sem repetir, jogo inicial, destino ao criar no 
 texto do status sem "(s)") e `tests/rooms-discovery.test.js` (sala encontrada/perdida, 3 falhas
 removem, `stop()` para a atualização, nomes conhecidos).
 
-E2E de layout (fora do `npm test`): `node tests/e2e/layout.mjs` — sobe um host Node com
-`timeout`, percorre Início/Criar/Entrar, entrada do jogador, lobby e jogo do host (Bingo e Velha),
+E2E de layout (fora do `npm test`): `npm i --no-save playwright-core` (uma vez, sem gravar no
+`package.json`) e `node tests/e2e/layout.mjs` — sobe um host Node com `timeout`, simula o app para a
+lista de salas e o nome da sala, percorre Início/Criar/Entrar, entrada do jogador, lobby e jogo do host (Bingo e Velha),
 "Jogar também", janelas, seletor, leitor de QR e `?aviso=` em 320×640, 360×740, 412×915,
 800×1280, 1280×800, 640×360, 740×360 e 915×412, e verifica as garantias do
-[contrato de layout](./contracts/layout.md). Capturas em uma pasta de saída para o SC-005.
+[contrato de layout](./contracts/layout.md). Capturas em `tests/e2e/out/` para o SC-005.
 
 ## Manual — app Android (emulador e aparelhos reais)
 
@@ -50,7 +51,7 @@ E2E de layout (fora do `npm test`): `node tests/e2e/layout.mjs` — sobe um host
     entrada do jogador, lobby e jogo do host, Bingo do jogador (cartela e BINGO! juntos, sem rolar),
     Jogo da Velha (tabuleiro inteiro visível), janelas, seletor e leitor de QR.
 11. Gire o aparelho com o nome sendo digitado, com um jogo selecionado em Criar e no meio de uma
-    partida: nada se perde.
+    partida: nada se perde. Em paisagem com o teclado aberto, o campo em edição continua visível.
 12. Volte de uma sala encerrada pelo host (`?aviso=closed`): o aviso aparece e os dois botões
     continuam visíveis.
 

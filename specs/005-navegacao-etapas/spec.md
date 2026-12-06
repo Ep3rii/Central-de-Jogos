@@ -80,8 +80,8 @@ com nome editado; conferir o nome que aparece para os jogadores.
 4. **Given** nome da sala vazio, **When** toca em "Criar sala", **Then** a sala usa o nome sugerido
    (não bloqueia).
 5. **Given** 12 jogos no catálogo, **When** a grade aparece num celular de 360 px em retrato, **Then**
-   os cartões cabem em pelo menos 2 colunas, rolam dentro da tela e o botão "Criar sala" continua
-   visível sem rolar.
+   os cartões cabem em pelo menos 2 colunas, a grade rola junto com a página e o botão "Criar sala"
+   fica fixo embaixo, sempre visível.
 6. **Given** a tela Criar sala, **When** o usuário toca em voltar (seta da tela ou "voltar" do
    Android), **Then** volta ao início.
 
@@ -134,9 +134,10 @@ telas; no host com "Jogar também", rolar painel e jogada.
 1. **Given** o host com "Jogar também" ativo, **When** rola o painel ou a jogada (abas no celular,
    lado a lado em telas largas), **Then** cada área rola só dentro do seu espaço, sem uma desenhar por
    cima da outra nem da barra do topo ou do rodapé.
-2. **Given** um celular em paisagem (altura útil de ~360 dp ou menos), **When** qualquer tela abre,
+2. **Given** um celular em paisagem com até 500 px de altura útil (ex.: 360 dp), **When** qualquer tela abre,
    **Then** nenhum conteúdo fica escondido sem como alcançar, nenhum texto estoura a largura,
-   cabeçalhos e barras fixas ocupam no máximo ~25% da altura, e ações principais ficam alcançáveis.
+   cabeçalhos e barras fixas ocupam no máximo ~25% da altura (no jogo do host com "Jogar também", topo,
+   barra do jogo e abas viram duas linhas compactas), e ações principais ficam alcançáveis.
 3. **Given** o jogo em andamento em paisagem (Bingo e Jogo da Velha), **When** o jogador joga,
    **Then** cartela/tabuleiro e ação principal (ex.: BINGO, jogada) aparecem juntos, sem rolar.
 4. **Given** o aparelho girado no meio do uso, **When** a orientação muda, **Then** a tela se
@@ -152,7 +153,8 @@ telas; no host com "Jogar também", rolar painel e jogada.
   dois botões para fora da tela.
 - "Voltar" do Android no início minimiza o app (como hoje); nas telas Criar/Entrar volta ao início;
   com o leitor de QR aberto, fecha o leitor.
-- Abrir o app a partir de um link de convite/endereço continua levando direto à sala.
+- A tela do jogador aberta direto por um convite/endereço (QR no navegador) continua igual; a central
+  não intercepta esses links.
 - Teclado aberto em paisagem: o campo em edição continua visível.
 - Catálogo com um só jogo: ele já vem selecionado.
 
@@ -193,7 +195,8 @@ telas; no host com "Jogar também", rolar painel e jogada.
   fixas compactas, sem estouro horizontal.
 - **FR-014**: Girar o aparelho MUST manter o estado da tela.
 - **FR-015**: Avisos ao voltar de uma sala MUST aparecer no início sem esconder as duas ações.
-- **FR-016**: Links diretos (convite, endereço, `?aviso=`) MUST continuar funcionando.
+- **FR-016**: O retorno com aviso (`?aviso=`) MUST continuar funcionando, e a tela do jogador aberta
+  direto por convite/endereço MUST continuar inalterada.
 
 ### Key Entities
 
@@ -210,8 +213,8 @@ telas; no host com "Jogar também", rolar painel e jogada.
 - **SC-002**: Um jogador com uma sala por perto entra nela em no máximo 2 toques a partir do início.
 - **SC-003**: A tela inicial mostra no máximo 2 ações principais, independentemente do número de
   jogos no catálogo.
-- **SC-004**: Com 12 jogos, a grade de Criar sala mostra todos com no máximo 3 rolagens num celular
-  de 360 px, e o botão de confirmar fica sempre visível.
+- **SC-004**: Com 12 jogos num celular de 360×740 dp, a grade de Criar sala tem pelo menos 2 colunas e
+  altura de no máximo 3 alturas de tela, e o botão de confirmar fica sempre visível.
 - **SC-005**: Em 360×740 dp (retrato e paisagem), 412×915 dp e tablet 800×1280 dp (retrato e
   paisagem), nenhuma tela tem estouro horizontal nem conteúdo inalcançável (verificado por captura).
 - **SC-006**: No host com "Jogar também", 0 casos de sobreposição entre áreas roláveis nas
@@ -225,5 +228,6 @@ telas; no host com "Jogar também", rolar painel e jogada.
 - O nome da sala editado segue o limite de tamanho já usado pelo host.
 - As telas podem ser etapas de uma mesma página ou páginas separadas, desde que o "voltar" siga a
   sequência (decisão do plano).
-- "Telas menores" = celulares de até ~430 dp de largura em retrato (≤ ~430 dp de altura em paisagem).
+- "Telas menores em paisagem" = orientação paisagem com até 500 px de altura útil (a mesma faixa do
+  contrato de layout).
 - Os próximos jogos da feature 003 usarão a mesma grade sem mudanças de layout.
