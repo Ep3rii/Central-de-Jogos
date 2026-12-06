@@ -144,7 +144,7 @@ jogadas legais e responde em até 2 s (spec US8; quickstart passos 2, 11).
 - [X] T036 [P] Teste de carga em `tests/match-load.test.js`: 8 jogadores simulados em 4 mesas simultâneas, montagem das visões e difusão em < 1 s (SC-008)
 - [X] T037 [P] Atualizar `README.md` (seção de jogos: Jogo da Velha, modos de partida, computador) e `specs/003-jogos-classicos/checklists/requirements.md` se algo mudou
 - [X] T038 Executar `npm test`, `npx cap sync android` e `android/gradlew assembleDebug`; E2E no emulador seguindo quickstart.md › Manual — app Android (320 px e tablet; host com "Jogar também" sentado numa mesa; jogador pelo navegador)
-- [ ] T039 Revisão independente (código + E2E) e correção dos achados; atualizar `PENDENCIAS.md` e publicar o APK como **teste** (`-teste`) com a CI verde
+- [X] T039 Revisão independente (código + E2E) e correção dos achados; atualizar `PENDENCIAS.md` e publicar o APK como **teste** (`-teste`) com a CI verde
 - [ ] T040 Validar o quickstart.md › Manual em **pelo menos dois aparelhos reais** (SC-006) e registrar o resultado em `PENDENCIAS.md`; só depois marcar a etapa 1 como concluída na P9 (até lá, o release continua como teste)
 
 ---

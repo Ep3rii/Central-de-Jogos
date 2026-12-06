@@ -14,7 +14,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | --- | --- | --- | --- |
 | P2 | 🔴 | **Build de release assinado** (keystore fora do repositório, senhas em variáveis de ambiente) e preparação para a Play Store (política de privacidade, ícones, capturas). Hoje só existe APK de debug. | `android/app/build.gradle` |
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
-| P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: etapa 1 **implementada** na 3.1.0 (base de partidas com 3 modos, espectadores, revanche, reconexão de 5 min e placar da sessão; Jogo da Velha; computador em 3 níveis e demonstração), 38 de 40 tarefas, 202 testes e E2E no emulador. **Falta T040: validar o `quickstart.md` › Manual em pelo menos 2 aparelhos reais** (SC-006), incluindo revanche, "Quem ganha fica", "Escolha do host", reconexão de 5 min e encerrar o jogo no meio, que no emulador só foram cobertos por testes automáticos. Até lá o release continua como **teste**. Depois: próximos jogos, cada um com seu ciclo. | `specs/003-jogos-classicos/` |
+| P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: etapa 1 **implementada** na 3.1.0 (base de partidas com 3 modos, espectadores, revanche, reconexão de 5 min e placar da sessão; Jogo da Velha; computador em 3 níveis e demonstração), 39 de 40 tarefas, APK de teste publicado (`v3.1.0-teste`), 202 testes e E2E no emulador. **Falta T040: validar o `quickstart.md` › Manual em pelo menos 2 aparelhos reais** (SC-006), incluindo revanche, "Quem ganha fica", "Escolha do host", reconexão de 5 min e encerrar o jogo no meio, que no emulador só foram cobertos por testes automáticos. Até lá o release continua como **teste**. Depois: próximos jogos, cada um com seu ciclo. | `specs/003-jogos-classicos/` |
 | P16 | 🟠 | **Validar a identidade JuntaAí em aparelhos reais** (feature 004): ícone adaptativo nas máscaras do launcher, ícone temático (Android 13+), splash no Android 12+ (fundo marinho + ícone) e no 8–11 (PNG), fontes carregando no navegador dos jogadores e rodapé fixo da central em telas pequenas. Conferido só no navegador (320/360/800 px) e na conversão dos VectorDrawables. | `specs/004-identidade-juntaai/` |
 
 ## Bugs conhecidos (a corrigir)
@@ -60,6 +60,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-06 — Release `v3.1.0-teste` publicado com a CI verde; T039 concluída — avança P9 (falta T040).
 - 2026-12-06 — v3.1.0: etapa 1 da feature 003 (base de partidas, Jogo da Velha, computador), 202 testes, E2E no emulador e correções da revisão — avança P9 (falta T040 em aparelhos reais).
 - 2026-12-06 — Spec 003: correções do `/speckit-analyze` (validação em 2 aparelhos reais, citações de campos, testes em arquivos separados, encerramento pelo host, resumo do plano); `.gitignore` completado — avança P9.
 - 2026-12-06 — Spec 003: `/speckit-tasks` da etapa 1 (39 tarefas organizadas por história: base de partidas, Jogo da Velha, computador) — avança P9.
