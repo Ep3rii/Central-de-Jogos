@@ -1857,3 +1857,439 @@ label.field > span.picker,
 .picker-overlay.closing {
   pointer-events: none;
 }
+
+/* ---------- Base de partidas: interface comum dos jogos de turnos (public/js/match-ui.js) ---------- */
+.match-ui {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.match-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.match-status strong {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+}
+
+.match-notice {
+  background: var(--bg-2);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 10px 14px;
+  color: var(--muted);
+}
+
+.match-controls h2,
+.match-tables h2,
+.match-queue h2,
+.match-score h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.match-controls > * + * {
+  margin-top: 12px;
+}
+
+.match-pair-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.match-actions button.big {
+  flex: 1 1 220px;
+}
+
+.match-hint {
+  margin-bottom: 0;
+}
+
+.match-focus {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.match-focus.match-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+}
+
+.match-grid > .match-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.match-table {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.match-table.my-turn {
+  border-color: var(--sun);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sun) 35%, transparent), var(--shadow);
+}
+
+.match-table.watching {
+  border-style: dashed;
+}
+
+.match-table-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+
+.match-table-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.match-table-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.match-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.match-vs {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.match-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+
+.match-seat .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.85rem;
+}
+
+.match-seat-label {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--card-2);
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.match-seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.match-seat.turn {
+  border-color: var(--sun);
+  background: color-mix(in srgb, var(--sun) 14%, var(--bg-2));
+}
+
+.match-seat.winner {
+  border-color: var(--ok);
+}
+
+.match-seat.winner .ic {
+  color: var(--sun);
+}
+
+.match-seat.away {
+  opacity: 0.7;
+}
+
+.match-seat-away {
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+
+.match-turn {
+  margin: 0;
+  font-weight: 700;
+}
+
+.match-turn.result {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: var(--sun);
+}
+
+.match-table.my-turn .match-turn {
+  color: var(--sun);
+}
+
+.match-board {
+  min-width: 0;
+}
+
+.match-table-actions button {
+  flex: 1 1 160px;
+}
+
+.match-list,
+.match-queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.match-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-2);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 8px 8px 8px 12px;
+  min-height: 52px;
+}
+
+.match-list li.watched {
+  border-color: var(--sun);
+}
+
+.match-list-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.match-list-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-queue-list {
+  counter-reset: fila;
+}
+
+.match-queue-list li {
+  counter-increment: fila;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 6px 12px;
+  min-height: 44px;
+}
+
+.match-queue-list li::before {
+  content: counter(fila) 'º';
+  font-family: var(--font-display);
+  font-weight: 600;
+  min-width: 2ch;
+  color: var(--muted);
+}
+
+.match-queue-list li.me,
+.match-scoreboard tr.me th,
+.match-scoreboard tr.me td {
+  color: var(--sun);
+}
+
+.match-side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.match-side:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.match-scoreboard {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-scoreboard th,
+.match-scoreboard td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.match-scoreboard th[scope='row'],
+.match-scoreboard thead th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.match-scoreboard thead th {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.match-away {
+  color: var(--danger);
+}
+
+@media (min-width: 720px) {
+  .match-pair-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .match-side {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+  }
+}
+
+/* "Como jogar", convite contra o computador, "pensando…" e demonstração (T027/T035). */
+.match-status {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.match-status-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.match-howto-list {
+  margin: 0 0 14px;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+.match-cpu h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.match-cpu-text {
+  margin: 0 0 10px;
+}
+
+.match-cpu-fields {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+}
+
+.match-demo {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.match-demo summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.match-demo > * + * {
+  margin-top: 10px;
+}
+
+.match-demo-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.match-demo-summary {
+  margin-bottom: 0;
+}
+
+.match-table.demo {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--sun) 55%, var(--line));
+}
+
+.match-thinking {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.match-thinking i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sun);
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .match-thinking i {
+    animation: match-think 1s ease-in-out infinite;
+  }
+
+  .match-thinking i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .match-thinking i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes match-think {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* Lado a lado só quando o próprio painel tem largura (o do host fica numa coluna estreita). */
+.match-cpu-fields,
+.match-demo-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}

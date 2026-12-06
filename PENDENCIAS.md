@@ -4,7 +4,7 @@
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-06 — versão 3.0.0
+**Última atualização:** 2026-12-06 — versão 3.1.0
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -14,7 +14,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 | --- | --- | --- | --- |
 | P2 | 🔴 | **Build de release assinado** (keystore fora do repositório, senhas em variáveis de ambiente) e preparação para a Play Store (política de privacidade, ícones, capturas). Hoje só existe APK de debug. | `android/app/build.gradle` |
 | P4 | 🟠 | **iOS**: servidor nativo em Swift (`Network.framework`) implementando `contracts/native-bridge.md`; exige Mac/Xcode. | nova feature 003 |
-| P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: especificação escrita, esclarecida, revisada e com `/speckit-clarify` concluído (`specs/003-jogos-classicos/spec.md`): Jogo da Velha, Forca, Quatro em Linha, Reversi, Damas, Batalha Naval, Resta Um, Sudoku, Dominó, Ludo e Xadrez, com mesas/espectadores, 3 modos de formar partidas, modos corrida/livre e computador em 3 níveis. Plano da etapa 1 pronto e revisado (`plan.md`, `research.md`, `data-model.md`, `contracts/turn-rules.md`, `contracts/match-protocol.md`, `quickstart.md`). Tarefas da etapa 1 geradas e analisadas (`tasks.md`, 40 tarefas: fundação 9, US1 13, US2 4, US8 6, polimento 5, incluindo validação em 2 aparelhos reais). Próximo passo: `/speckit-implement` da etapa 1; cada jogo seguinte terá seu próprio ciclo. | `specs/003-jogos-classicos/` |
+| P9 | 🟠 | **Novos jogos — feature 003 (catálogo de jogos clássicos)**: etapa 1 **implementada** na 3.1.0 (base de partidas com 3 modos, espectadores, revanche, reconexão de 5 min e placar da sessão; Jogo da Velha; computador em 3 níveis e demonstração), 38 de 40 tarefas, 202 testes e E2E no emulador. **Falta T040: validar o `quickstart.md` › Manual em pelo menos 2 aparelhos reais** (SC-006), incluindo revanche, "Quem ganha fica", "Escolha do host", reconexão de 5 min e encerrar o jogo no meio, que no emulador só foram cobertos por testes automáticos. Até lá o release continua como **teste**. Depois: próximos jogos, cada um com seu ciclo. | `specs/003-jogos-classicos/` |
 | P16 | 🟠 | **Validar a identidade JuntaAí em aparelhos reais** (feature 004): ícone adaptativo nas máscaras do launcher, ícone temático (Android 13+), splash no Android 12+ (fundo marinho + ícone) e no 8–11 (PNG), fontes carregando no navegador dos jogadores e rodapé fixo da central em telas pequenas. Conferido só no navegador (320/360/800 px) e na conversão dos VectorDrawables. | `specs/004-identidade-juntaai/` |
 
 ## Bugs conhecidos (a corrigir)
@@ -27,6 +27,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-06 | **Etapa 1 da feature 003 (3.1.0):** base de partidas por turnos (`public/core/match/`: mesas simultâneas, escolha do host, quem ganha fica, fila com empate, revanche com troca de assento, espectadores, entrada/saída no meio da rodada, reconexão de 5 min com reivindicação, placar que sobrevive a reiniciar o jogo, encerramento pelo host sem placar); extensões opcionais da central (`onPlayerStatus`, `holdsPlayer`, `ctx.now`, `ctx.session`) sem mudar o Bingo; Jogo da Velha com "Como jogar", linha vencedora e layout de 320 px ao tablet; computador fácil/médio/difícil (médio e difícil nunca perdem) e demonstração só no host. Medido: lance entre aparelhos ~63 ms (SC-001), primeira jogada de um novo usuário em 4 toques (SC-003), 8 jogadores em 4 mesas com pior lance de 1,6 ms (SC-008). Revisão independente: corrigidos revanche que sentava o jogador em duas partidas, dupla do host com jogador desconectado, pedido de revanche invisível, confirmações valendo após a situação mudar, seletores abertos ao sair, "Mesa N" renumerando (agora o número vem do host) e leitor de tela repetindo o status. |
 | 2026-12-06 | **JuntaAí 3.0.0 — produto novo:** troca completa de "Central de Jogos" por JuntaAí — textos, documentação, constituição (1.2.0), pacote npm `juntaai`, protocolo de descoberta `_juntaai._tcp`, `app: "juntaai"` em `/api/room`, chaves salvas `juntaai.*`, travas do Android `JuntaAi:*`, cor `juntaai_background`, artefato da CI `juntaai-debug-apk`, repositório `Ep3rii/JuntaAi`. Incompatível com versões anteriores (não se enxergam na rede), por decisão do dono do produto. Pastas das specs 001–003 mantêm o nome, com aviso no topo. |
 | 2026-12-06 | **Seletores na identidade visual:** a lista nativa do Android (janela branca, fonte do sistema) foi trocada pelo seletor próprio `public/js/picker.js` (painel deslizante no celular, cartão no tablet, cores e fontes da marca, teclado e leitor de tela) em todos os seletores; contrato de plugin orienta os jogos novos a usá-lo. Também na identidade: caixas de confirmação (`confirmDialog`, no lugar do `confirm()` branco do Android) e caixa de marcar. Revisão: fechamento do seletor durante a animação, lista órfã ao redesenhar, foco após escolher o endereço, contrato de `/api/room`. |
 | 2026-12-05 | **Identificador do app `com.juntaai.app`** (decisão do dono do produto, v2.2.0): `applicationId`, `namespace`, `appId` do Capacitor, pacote Java (`com.juntaai.app`) e ações da notificação renomeados. Instala como app novo: é preciso desinstalar o antigo (`com.centraldejogos.app`); dados locais não migram. Identificadores internos do protocolo (NSD `_centraljogos._tcp`, `app: "central-de-jogos"`) mantidos para a descoberta entre aparelhos continuar funcionando. |
@@ -59,6 +60,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-06 — v3.1.0: etapa 1 da feature 003 (base de partidas, Jogo da Velha, computador), 202 testes, E2E no emulador e correções da revisão — avança P9 (falta T040 em aparelhos reais).
 - 2026-12-06 — Spec 003: correções do `/speckit-analyze` (validação em 2 aparelhos reais, citações de campos, testes em arquivos separados, encerramento pelo host, resumo do plano); `.gitignore` completado — avança P9.
 - 2026-12-06 — Spec 003: `/speckit-tasks` da etapa 1 (39 tarefas organizadas por história: base de partidas, Jogo da Velha, computador) — avança P9.
 - 2026-12-06 — Spec 003: `/speckit-plan` da etapa 1 (base de partidas por turnos + Jogo da Velha + computador), com revisão independente (14 ajustes: não remover jogador sentado durante o prazo de reconexão, avisos de conexão únicos, entrada/saída, revanche com troca de assento, "Como jogar", placar na sala, critério mensurável do computador) — avança P9.

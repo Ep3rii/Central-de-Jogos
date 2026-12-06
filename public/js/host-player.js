@@ -1,7 +1,7 @@
 // P7 — o host também joga no mesmo aparelho.
 // O painel do host entra na própria sala como mais um jogador (mesmo transporte do painel: rede no
 // navegador, em processo no app). O servidor trata esse jogador como qualquer outro: valida as
-// jogadas e confere o BINGO normalmente.
+// jogadas normalmente (no Bingo, confere o BINGO; nos jogos de turnos, ele senta numa mesa).
 import { h, fill, toast, vibrate } from './ui.js';
 import { mascot } from './icons.js';
 import { post, connect } from './net.js';
@@ -52,7 +52,7 @@ export function createHostPlayer({ root, onChange, persist = true }) {
       waiting,
       mascot(),
       h('p', null, me ? `Você está na sala como ${me.name}.` : 'Entrando na sala…'),
-      h('p.muted.small', null, 'Quando o jogo começar, sua cartela aparece aqui.')
+      h('p.muted.small', null, 'Quando o jogo começar, sua tela de jogo aparece aqui.')
     );
   }
 

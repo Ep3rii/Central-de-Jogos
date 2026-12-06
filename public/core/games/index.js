@@ -6,8 +6,9 @@
  * 3. registre-o abaixo.
  */
 import * as bingo from './bingo.js';
+import * as velha from './velha.js';
 
-const plugins = [bingo];
+const plugins = [bingo, velha];
 
 export const games = {};
 for (const plugin of plugins) {

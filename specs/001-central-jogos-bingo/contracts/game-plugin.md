@@ -38,6 +38,11 @@ recebem `default`. O plugin ainda deve validar faixas.
 | `ctx.toast(message, level, to)` | Aviso para um destinatário (mesma regra de `to`). |
 | `ctx.random()` | Número em [0,1). Injetável em testes. |
 | `ctx.setTimeout(fn, ms)` / `ctx.clearTimeout(h)` | Timers que a central cancela automaticamente ao encerrar o jogo. |
+| `ctx.now()` | *(opcional, feature 003)* Relógio em ms. Padrão `Date.now`; injetável no construtor do Hub (`new Hub({ now })`) para testes com relógio simulado. |
+| `ctx.session` | *(opcional, feature 003)* Objeto livre, um por `gameId`, mantido pela sala enquanto ela existir e **preservado entre `endGame` e `startGame`** (ex.: placar da sessão). Outra sala começa com um objeto vazio. Guarde só dados serializáveis. |
+
+Os membros marcados como opcionais foram acrescentados depois: jogos antigos (como o Bingo) não
+precisam usá-los.
 
 ### `GameInstance`
 
@@ -48,6 +53,29 @@ recebem `default`. O plugin ainda deve validar faixas.
 | `onAction(actor, type, payload)` | sim | `actor` = `{role:'host'}` ou `{role:'player', id, name}`. Lança `GameError(msg)` para recusar (vira `400`). Pode retornar um resultado serializável. |
 | `view(viewer)` | sim | Estado serializável para `viewer` (`{role:'host'}` ou `{role:'player', id}`). Nunca vaze dados privados de outros jogadores. |
 | `dispose()` | não | Libera recursos ao encerrar. |
+| `onPlayerStatus(player)` | não | *(feature 003)* A conexão do jogador mudou (`player.connected`). Ver garantias abaixo. |
+| `holdsPlayer(id)` | não | *(feature 003)* Devolve `true` para que a central **não** remova o jogador (id público) por inatividade. |
+
+#### Ganchos opcionais (feature 003) — retrocompatíveis
+
+Todos são opcionais: se o jogo não os define, a central se comporta exatamente como antes.
+
+- **`onPlayerStatus(player)`** — `player` = `{id, name, connected}`. A central chama:
+  - **só em transição real** de `connected`: guarda o último valor avisado por jogador, então um
+    segundo fluxo do mesmo aparelho ou uma nova varredura não geram aviso repetido;
+  - **no máximo uma vez por transição**, mesmo quando a queda passa por `sweepStale` (conexão sem
+    sinal) e pelo fechamento dos fluxos — um único ponto no hub trata `attachPlayer`, o fim dos
+    fluxos e `sweepStale`;
+  - **nunca** para um jogador já removido (depois de `onPlayerLeave`: kick, "Sair" ou remoção por
+    inatividade).
+  
+  O valor inicial de `connected` chega em `onPlayerJoin`; quem já estava na sala quando o jogo
+  começou aparece em `ctx.players()`. Erros lançados pelo gancho são registrados e ignorados.
+- **`holdsPlayer(id) → bool`** — consultado por `sweepStale` antes de remover da sala um jogador
+  desconectado há mais de `REMOVE_AFTER` (`public/core/api.js`). Enquanto devolver `true`, o jogador
+  fica na sala (desconectado) e o jogo continua responsável por ele (ex.: prazo de reconexão de uma
+  partida em andamento). Ao devolver `false`, a remoção normal volta a valer na próxima varredura.
+  Só `true` estrito retém; erro lançado conta como `false`.
 
 ## Cliente
 

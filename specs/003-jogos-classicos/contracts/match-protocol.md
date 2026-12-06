@@ -10,7 +10,7 @@ rodadas e placar: [data-model.md](../data-model.md).
 | `type` | `payload` | Efeito |
 | --- | --- | --- |
 | `setMode` | `{mode: 'tables'\|'host'\|'queue'}` | Entre rodadas (ou antes da primeira); no modo `queue`, a qualquer momento (encerra a partida em andamento sem resultado). |
-| `startRound` | `{pair?: [idA, idB]}` | Inicia a rodada. `pair` obrigatório no modo `host`. Recusado com menos de 2 humanos ("São necessários 2 jogadores; quem está sozinho pode jogar contra o computador"). |
+| `startRound` | `{pair?: [idA, idB]}` | Inicia a rodada. `pair` obrigatório no modo `host`: dois jogadores distintos e conectados ("Escolha dois jogadores conectados."). Recusado com menos de 2 humanos ("São necessários 2 jogadores; quem está sozinho pode jogar contra o computador"). |
 | `endRound` | — | Encerra as mesas em andamento sem vencedor (`aborted`). |
 | `nextInQueue` | — | "Quem ganha fica": encerra a partida parada e chama o próximo (FR-009). |
 | `demo` | `{levels: [nivelA, nivelB]}` | Abre a demonstração computador × computador (só na tela do host). |
@@ -21,7 +21,7 @@ rodadas e placar: [data-model.md](../data-model.md).
 | `type` | `payload` | Efeito |
 | --- | --- | --- |
 | `move` | `{table, move}` | Jogada (o formato de `move` é do jogo; no Jogo da Velha, `{cell: 0..8}`). |
-| `rematch` | `{table}` | Aceita a revanche (modos `tables`/`host`); com os dois aceitos, nova partida com os jogadores trocados de assento. Em mesa `cpu`, basta o aceite do humano. |
+| `rematch` | `{table}` | Aceita a revanche (modos `tables`/`host`); com os dois aceitos, nova partida com os jogadores trocados de assento. Em mesa `cpu`, basta o aceite do humano. Recusado se alguém da mesa está numa partida em andamento em outra mesa ("Você está jogando em outra mesa." / "O adversário está jogando em outra mesa."). Quando uma partida começa (revanche aceita ou `playCpu`), os pedidos de revanche pendentes desse jogador em outras mesas são cancelados. |
 | `playCpu` | `{level}` | Permitido para quem não está sentado numa mesa pvp em andamento: `tables` (quem sobrou ou já terminou), `host` (espectadores), `queue` (quem espera na fila; se a vez dele chegar, a mesa cpu é encerrada sem resultado). Com 1 jogador na sala, é a única opção. |
 | `watch` | `{table \| null}` | Espectador escolhe/troca a mesa acompanhada (`null` = lista de mesas) (FR-002b). |
 | `claimWin` | `{table}` | Reivindica a vitória após 5 min de desconexão do adversário (FR-009). |
@@ -40,7 +40,8 @@ aparecem na visão do host (FR-010d).
   gameId, mode, phase: 'lobby'|'playing'|'between', round,
   howTo: [string],                                         // tela "Como jogar" (FR-010)
   tables: [{
-    id, kind: 'pvp'|'cpu'|'demo',
+    id, no: número|null,                                    // "Mesa N": fixo enquanto a mesa existe; null na demo
+    kind: 'pvp'|'cpu'|'demo',
     seats: [{ index, label, playerId|null, name, cpuLevel|null, connected }],
     turn: índice|null,
     board: <rules.viewFor(state, assentoDoDestinatário | null)>,

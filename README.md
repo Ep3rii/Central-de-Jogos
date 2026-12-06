@@ -8,7 +8,8 @@ Jogos em grupo **pelo celular, na rede local, sem internet**. É um **app Androi
 escolhe o jogo e toca em **Criar sala** — o próprio celular vira o host. Os outros entram pelo app
 (a sala aparece sozinha na lista) ou pelo navegador, lendo o QR code.
 
-Primeiro jogo disponível: **Bingo** (75 bolas).
+Jogos disponíveis: **Bingo** (75 bolas) e **Jogo da Velha** (em duplas, com mesas simultâneas e
+jogo contra o computador).
 
 Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-juntaai/`](specs/004-identidade-juntaai/).
 
@@ -23,7 +24,7 @@ Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-jun
  └──────────────────┘                     └────────────────────┘
 ```
 
-- O host mantém o estado oficial do jogo e confere cada BINGO.
+- O host mantém o estado oficial do jogo: confere cada BINGO e cada jogada nos jogos de vez.
 - Os jogadores recebem tudo em tempo real e reconectam sozinhos se a tela bloquear.
 - Nada sai da rede local; não há contas nem servidores na internet.
 
@@ -56,6 +57,30 @@ Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectare
 - Jogadores marcam os números tocando na cartela (ou ativam a marcação automática).
 - O host confere o BINGO automaticamente; empates na mesma bola são aceitos.
 - Painel do host com tabuleiro 1–75, ranking de "quem está perto", vencedores e registro da rodada.
+
+## Jogo da Velha
+
+- Tabuleiro 3×3: quem completar primeiro uma linha, coluna ou diagonal vence; tabuleiro cheio sem
+  linha é "velha" (empate). A tela **Como jogar** explica as regras para jogadores, espectadores e host.
+- **Modos de partida** (o host escolhe antes de cada rodada):
+  - **Mesas simultâneas** — o sorteio forma as duplas e todas as mesas jogam ao mesmo tempo. Com
+    número ímpar, quem sobrar assiste e tem prioridade no próximo sorteio.
+  - **Escolha do host** — o host escolhe os dois jogadores; os outros assistem.
+  - **Quem ganha fica** — uma mesa só: o vencedor fica e o próximo da fila entra; no empate os dois
+    vão para o fim da fila.
+- Quem não está jogando pode **assistir** qualquer mesa e trocar de mesa quando quiser.
+- **Revanche** com troca de lado (X ↔ O) quando os dois aceitam; **Desistir** a qualquer momento.
+- Se alguém cair, a partida espera **5 minutos** pela volta; depois disso o adversário pode
+  **reivindicar a vitória**.
+- **Contra o computador**: quem sobrou numa rodada ou está sozinho na sala pode jogar contra o
+  computador nos níveis **Fácil**, **Médio** ou **Difícil** (o difícil nunca perde). Essas partidas
+  ficam numa coluna separada do placar.
+- **Demonstração** (só no painel do host): computador × computador, com o nível de cada lado, para
+  mostrar o jogo na tela grande.
+- **Placar da sessão** (vitórias, derrotas e empates) mantido enquanto a sala estiver aberta, mesmo
+  ao trocar de jogo e voltar.
+- O host também pode jogar: **Jogar também** no painel coloca o host na lista de jogadores, e ele
+  entra nas mesas como todos.
 
 ## Problemas comuns
 
@@ -99,6 +124,10 @@ Cada jogo é um plugin com duas partes:
 1. `public/core/games/<id>.js` — regras e estado (autoritativo; roda no app e no Node);
 2. `public/games/<id>/client.js` (+ `style.css`) — telas do host e do jogador.
 
+Jogos de vez (dois jogadores, um de cada vez) podem usar a base comum `public/core/match/`: basta
+escrever as regras ([contrato](specs/003-jogos-classicos/contracts/turn-rules.md)) e ganhar mesas,
+modos de partida, espectadores, placar e computador, como o Jogo da Velha.
+
 Registre-o em `public/core/games/index.js` — ele aparece sozinho na central. Contratos:
 [plugin de jogo](specs/001-central-jogos-bingo/contracts/game-plugin.md),
 [protocolo de rede](specs/001-central-jogos-bingo/contracts/protocol.md) e
@@ -125,12 +154,14 @@ public/            conteúdo do app (Capacitor webDir)
   host.html        painel do host
   play.html        tela do jogador (servida pelo host a apps e navegadores)
   core/            núcleo compartilhado: api, sala, jogos (ES modules)
+  core/match/      base dos jogos de vez: mesas, modos, placar, computador
   js/              telas, transporte, ponte nativa (native-host.js)
   games/<id>/      clientes dos jogos
 android/           projeto Android + LocalServerPlugin.java (HTTP/SSE/NSD)
 server/            host Node.js (adaptador do núcleo)
 tests/             testes automatizados
-specs/             especificações (Spec Kit): 001 central + Bingo, 002 app Android
+specs/             especificações (Spec Kit): 001 central + Bingo, 002 app Android,
+                   003 jogos clássicos (Jogo da Velha), 004 identidade visual
 ```
 
 ## Pendências e bugs

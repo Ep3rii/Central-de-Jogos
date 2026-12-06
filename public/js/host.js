@@ -131,7 +131,7 @@ async function togglePlay() {
   const form = h(
     'form.stack',
     null,
-    h('p.muted', { style: { margin: 0 } }, 'Você vai aparecer na lista de jogadores e receber sua cartela como todos.'),
+    h('p.muted', { style: { margin: 0 } }, 'Você vai aparecer na lista de jogadores e jogar como todos.'),
     h('label.field', null, h('span', null, 'Seu apelido'), input),
     submit
   );

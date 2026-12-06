@@ -58,12 +58,16 @@ export class Hub {
    * @param {Record<string, any>} opts.games  registro id -> plugin
    * @param {() => number} [opts.random]
    * @param {(msg: string) => void} [opts.log]
+   * @param {() => number} [opts.now]  relógio entregue aos jogos em `ctx.now` (padrão Date.now)
    */
-  constructor({ games, random = Math.random, log = () => {}, roomName = 'JuntaAí' }) {
+  constructor({ games, random = Math.random, log = () => {}, roomName = 'JuntaAí', now = Date.now }) {
     this.games = games;
     this.roomName = cleanName(roomName, MAX_ROOM_NAME) || 'JuntaAí';
     this.random = random;
     this.log = log;
+    this.now = now;
+    /** @type {Map<string, object>} gameId -> ctx.session (preservado entre endGame/startGame) */
+    this.sessions = new Map();
     /** @type {Map<string, {pid:string,id:string,name:string,streams:Set<any>,joinedAt:number}>} pid -> jogador */
     this.players = new Map();
     /** @type {Set<any>} */
@@ -160,6 +164,8 @@ export class Hub {
       lastSeen: Date.now(),
       // Entrou mas ainda não abriu o fluxo: conta como desconectado desde já.
       disconnectedAt: Date.now(),
+      // Último `connected` avisado aos jogos (onPlayerJoin já leva o valor inicial).
+      notifiedConnected: false,
     };
     this.players.set(player.pid, player);
     this.log(`jogador entrou: ${player.name}`);
@@ -179,6 +185,30 @@ export class Hub {
     }
     player.streams.clear();
     this.update();
+  }
+
+  /**
+   * Ponto único do aviso `onPlayerStatus` (gancho opcional do jogo): só em transição real de
+   * `connected` em relação ao último valor avisado, e nunca para jogador já removido da sala.
+   * Chamado por attachPlayer, pelo fim dos fluxos e por sweepStale.
+   */
+  _notifyStatus(player) {
+    if (this.players.get(player.pid) !== player) return;
+    const connected = player.streams.size > 0;
+    if (player.notifiedConnected === connected) return;
+    player.notifiedConnected = connected;
+    const instance = this.active && this.active.instance;
+    if (instance && typeof instance.onPlayerStatus === 'function') {
+      const pub = this.publicPlayer(player);
+      this._safe(() => instance.onPlayerStatus(pub));
+    }
+  }
+
+  /** Gancho opcional `holdsPlayer(id)` do jogo ativo: true = não remover por inatividade. */
+  _isHeld(player) {
+    const instance = this.active && this.active.instance;
+    if (!instance || typeof instance.holdsPlayer !== 'function') return false;
+    return this._safe(() => instance.holdsPlayer(player.id)) === true;
   }
 
   // ---------- conexões ----------
@@ -205,11 +235,13 @@ export class Hub {
     player.disconnectedAt = 0;
     player.streams.add(stream);
     stream.send(this.snapshotFor({ role: 'player', id: player.id, name: player.name }));
+    this._notifyStatus(player);
     if (!wasConnected) this.update();
     return () => {
-      player.streams.delete(stream);
+      if (!player.streams.delete(stream)) return;
       if (player.streams.size === 0) {
         player.disconnectedAt = Date.now();
+        this._notifyStatus(player);
         this.update();
       }
     };
@@ -227,15 +259,18 @@ export class Hub {
    * Manutenção periódica dos jogadores:
    *  - fecha conexões sem sinal há mais de `maxAgeMs` (aparelho sumiu sem fechar a conexão);
    *  - remove da sala quem está desconectado há mais de `removeAfter.lobby` (sem jogo) ou
-   *    `removeAfter.game` (com jogo — tolera tela bloqueada por mais tempo).
+   *    `removeAfter.game` (com jogo — tolera tela bloqueada por mais tempo), exceto quem o jogo
+   *    ativo retém pelo gancho opcional `holdsPlayer(id)` (ex.: sentado numa partida em andamento).
    */
   sweepStale(maxAgeMs, now = Date.now(), removeAfter = null) {
     let changed = false;
     for (const p of this.players.values()) {
       if (!p.streams.size || now - (p.lastSeen || 0) <= maxAgeMs) continue;
-      for (const s of p.streams) (s.destroy || s.close).call(s);
+      const streams = Array.from(p.streams);
       p.streams.clear();
+      for (const s of streams) (s.destroy || s.close).call(s);
       p.disconnectedAt = p.disconnectedAt || now;
+      this._notifyStatus(p);
       changed = true;
       this.log(`conexão sem sinal encerrada: ${p.name}`);
     }
@@ -243,6 +278,7 @@ export class Hub {
       const limit = this.active ? removeAfter.game : removeAfter.lobby;
       for (const p of Array.from(this.players.values())) {
         if (p.streams.size || !p.disconnectedAt || now - p.disconnectedAt <= limit) continue;
+        if (this._isHeld(p)) continue;
         this.removePlayer(p, 'timeout');
         changed = true;
       }
@@ -298,6 +334,16 @@ export class Hub {
     }
   }
 
+  /** Objeto `ctx.session` do jogo: um por gameId, vive enquanto a sala existir. */
+  _session(gameId) {
+    let s = this.sessions.get(gameId);
+    if (!s) {
+      s = {};
+      this.sessions.set(gameId, s);
+    }
+    return s;
+  }
+
   startGame(gameId, rawOptions) {
     if (this.active) throw new GameError('Já existe um jogo em andamento. Encerre-o primeiro.', 409);
     const plugin = Object.prototype.hasOwnProperty.call(this.games, gameId) ? this.games[gameId] : null;
@@ -310,6 +356,8 @@ export class Hub {
       emit: (event, to) => hub.sendTo(to, { type: 'event', gameId, event }),
       toast: (message, level = 'info', to) => hub.sendTo(to, { type: 'toast', message, level }),
       random: () => hub.random(),
+      now: () => hub.now(),
+      session: this._session(gameId),
       setTimeout: (fn, ms) => {
         const h = setTimeout(() => {
           timers.delete(h);
