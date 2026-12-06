@@ -41,6 +41,7 @@ de cada jogo e arte própria.
 - Q: No Dominó, quem não tem peça passa a vez ou compra do monte? → A: Com 4 (duplas) passa a vez; com 2 ou 3, compra do monte até poder jogar e passa quando o monte acabar. Vence a rodada quem bater (jogar todas as peças da mão); a partida é decidida por acúmulo, à escolha do host: vencer 6 rodadas ou somar 100 pontos (soma das peças que sobraram nas mãos dos adversários).
 - Q: Na Forca com várias pessoas, palpites em turnos ou livres (todos ao mesmo tempo)? → A: Os dois modos, à escolha do host ao iniciar (padrão: turnos).
 - Q: No Ludo, a peça sai da base só com 6 ou também com 1, e as barreiras valem? → A: Sai só com 6; barreiras desligadas por padrão, com opção do host para ativá-las.
+- Q: No modo "100 pontos" do Dominó, cada peça vale a soma ou a multiplicação das pontas? → A: A multiplicação (ex.: 1|6 = 6, 3|3 = 9, 6|5 = 30; peças com branco valem 0), também para decidir o jogo trancado. Simulação: partidas cerca de 25% mais curtas que com a soma (≈16 min com 2, 15 com 3 e 25 com 4 jogadores, a 6 s por jogada).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -221,8 +222,9 @@ base de partidas (US1) estar madura.
    dupla (ou jogador) com menos pontos na mão.
 2. **Dominó**: **Given** um jogador que joga sua última peça, **Then** ele (ou a dupla) vence a
    rodada; **Given** o modo "6 rodadas", **Then** vence a partida quem vencer 6 rodadas primeiro;
-   **Given** o modo "100 pontos", **Then** quem vence a rodada soma os pontos das peças que sobraram
-   nas mãos dos adversários e vence a partida quem chegar a 100 primeiro.
+   **Given** o modo "100 pontos", **Then** quem vence a rodada ganha os pontos das peças que sobraram
+   nas mãos dos adversários, cada peça valendo a multiplicação das suas pontas (ex.: 6|5 = 30, 3|3 = 9,
+   2|0 = 0), e vence a partida quem chegar a 100 primeiro.
 3. **Ludo**: **Given** o dado, **Then** ele é sorteado pelo host (nunca no celular do jogador) e
    aparece para todos; **Given** um 6, **Then** o jogador joga de novo.
 4. **Ludo**: **Given** todas as peças de um jogador na base e um resultado diferente de 6, **Then** a
@@ -421,12 +423,14 @@ jogadas legais e responde em até 2 s.
   monte acabar. O monte é informação oculta (espectadores e host veem só quantas peças restam).
   **Saída**: na primeira rodada começa quem tem a sena (6-6) ou, se ninguém tiver, a maior carroça;
   nas seguintes, quem venceu a rodada anterior. **Vitória na rodada**: bater, isto é, jogar todas as
-  peças da mão. **Jogo trancado** (ninguém pode jogar nem comprar): vence a rodada a dupla (ou
-  jogador) com a menor soma de pontos nas mãos; em empate, ninguém vence a rodada e começa a próxima
-  quem trancou. **Partida** (por acúmulo, o host escolhe o modo ao iniciar): **6 rodadas**, vence quem
-  vencer 6 rodadas primeiro (padrão); ou **100 pontos**, a cada rodada o vencedor soma os pontos
-  (soma dos números) das peças que sobraram nas mãos dos adversários, e vence quem chegar a 100
-  primeiro.
+  peças da mão. **Valor de uma peça**: a multiplicação das suas duas pontas (ex.: 1|6 = 6, 3|3 = 9,
+  6|5 = 30, 6|6 = 36; qualquer peça com branco vale 0). **Jogo trancado** (ninguém pode jogar nem
+  comprar): vence a rodada a dupla (ou jogador) com o menor total de pontos nas mãos, somando o valor
+  de cada peça; em empate, ninguém vence a rodada e começa a próxima quem trancou. **Partida** (por acúmulo, o host escolhe o modo ao iniciar): **6 rodadas**, vence quem
+  vencer 6 rodadas primeiro (padrão); ou **100 pontos**, a cada rodada o vencedor ganha o total de
+  pontos das peças que sobraram nas mãos dos adversários (valor de cada peça = multiplicação das
+  pontas), e vence quem chegar a 100 primeiro. O placar mostra o valor de cada peça contada ao fim da
+  rodada.
 - **FR-020 (Ludo)**: 2 a 4 jogadores, quatro peças cada; começa quem tirar o maior número no dado.
   Com 6, o jogador escolhe entre tirar uma peça da base ou andar com outra, e joga de novo; três 6
   seguidos fazem perder a vez. Para entrar no centro é preciso o número exato. Sem movimento
