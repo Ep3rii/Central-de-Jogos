@@ -167,8 +167,9 @@ telas; no host com "Jogar também", rolar painel e jogada.
   controle de editar.
 - **FR-003**: O nome MUST ser salvo no aparelho e reaproveitado em todas as telas (criar, entrar,
   jogador, "Jogar também").
-- **FR-004**: A tela Criar sala MUST ter o campo "Nome da sala" pré-preenchido com "Sala de <nome>",
-  evitando nomes já vistos na rede, e editável.
+- **FR-004**: No app, a tela Criar sala MUST ter o campo "Nome da sala" pré-preenchido com
+  "Sala de <nome>", evitando nomes já vistos na rede, e editável. No navegador servido por um host
+  Node (que não recebe nome de sala), o campo não aparece.
 - **FR-005**: A tela Criar sala MUST listar todos os jogos do catálogo em grade, com nome, faixa de
   jogadores e descrição curta; tocar seleciona (um por vez) e o botão de confirmar só fica ativo com
   um jogo escolhido.
@@ -176,7 +177,9 @@ telas; no host com "Jogar também", rolar painel e jogada.
   "voltar" do painel recrie a sala.
 - **FR-007**: A tela Entrar na sala MUST reunir, nesta ordem, salas por perto (com busca automática no
   app), leitura de QR code e digitação de endereço, com o comportamento atual de cada uma.
-- **FR-008**: A busca de salas MUST rodar só enquanto a tela Entrar estiver aberta e visível.
+- **FR-008**: A lista de salas por perto (com consulta a cada sala) MUST rodar só enquanto a tela
+  Entrar estiver aberta e visível, recomeçando do zero ao reabrir; a tela Criar MAY fazer uma busca
+  curta só dos nomes anunciados para cumprir o FR-004.
 - **FR-009**: O status da busca e as dicas MUST caber sem cortar ou estourar de 320 px a tablet, em
   retrato e paisagem, com plural correto.
 - **FR-010**: Cada tela MUST ter um "voltar" visível que leva à etapa anterior, e o "voltar" do
