@@ -69,9 +69,58 @@ jobs:
       - name: Sincronizar Capacitor
         run: npx cap sync android
 
+      # Assinatura fixa (atualização sem desinstalar): a chave vem dos segredos do repositório e só
+      # existe no disco temporário do runner. Sem os segredos (ex.: PR de fork), assina com a chave
+      # de depuração do runner — o APK funciona, mas não atualiza um app já instalado.
+      - name: Preparar chave de assinatura
+        env:
+          JUNTAAI_KEYSTORE_BASE64: ${{ secrets.JUNTAAI_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$JUNTAAI_KEYSTORE_BASE64" ]; then
+            printf '%s' "$JUNTAAI_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/juntaai-app.jks"
+            echo "JUNTAAI_KEYSTORE=$RUNNER_TEMP/juntaai-app.jks" >> "$GITHUB_ENV"
+            echo "Chave fixa do JuntaAí carregada."
+          else
+            echo "::warning::Segredo JUNTAAI_KEYSTORE_BASE64 ausente: APK assinado com a chave de depuração do runner (não atualiza instalações existentes)."
+          fi
+
       - name: Compilar APK de depuração
         working-directory: android
+        env:
+          JUNTAAI_KEYSTORE_PASSWORD: ${{ secrets.JUNTAAI_KEYSTORE_PASSWORD }}
+          # O alias não é segredo (um segredo "juntaai" mascararia com.juntaai.app em todos os logs).
+          JUNTAAI_KEY_ALIAS: juntaai
+          JUNTAAI_KEY_PASSWORD: ${{ secrets.JUNTAAI_KEY_PASSWORD }}
         run: ./gradlew assembleDebug --no-daemon
+
+      # Todo APK de push na main tem de sair com o certificado de android/signing-cert.sha256 —
+      # senão um release publicado obrigaria todos a desinstalar. PRs (sem segredos) só avisam.
+      - name: Conferir assinatura do APK
+        shell: bash
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          [ -x "$APKSIGNER" ] || { echo "::error::apksigner não encontrado em $APKSIGNER"; exit 1; }
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          [ -n "$APK" ] || { echo "::error::nenhum APK gerado"; exit 1; }
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr 'A-F' 'a-f')
+          [ -n "$ACTUAL" ] || { echo "::error::apksigner não conseguiu ler o certificado de $APK"; exit 1; }
+          echo "Certificado do APK: $ACTUAL"
+          if [ -f android/signing-cert.sha256 ]; then
+            EXPECTED=$(tr -d '[:space:]' < android/signing-cert.sha256 | tr 'A-F' 'a-f')
+            if [ "$ACTUAL" = "$EXPECTED" ]; then
+              echo "Assinado com a chave fixa do JuntaAí: instala por cima das versões anteriores."
+            elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+              echo "::error::APK assinado com outro certificado (esperado $EXPECTED). Confira os segredos JUNTAAI_* do repositório."
+              exit 1
+            else
+              echo "::warning::APK de PR sem a chave fixa: não atualiza instalações existentes."
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "::error::android/signing-cert.sha256 ausente: rode 'node scripts/criar-chave-assinatura.mjs' e faça commit do arquivo (um APK da main sem a chave fixa não atualiza instalações)."
+            exit 1
+          else
+            echo "::warning::android/signing-cert.sha256 ainda não existe (PR): APK sem a chave fixa."
+          fi
 
       - uses: actions/upload-artifact@v7
         with:

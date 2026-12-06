@@ -32,6 +32,9 @@ Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-jun
 
 1. Instale o APK (`app-debug.apk`, veja [Gerar o APK](#gerar-o-apk)) — permita "instalar apps
    desconhecidos" quando o Android pedir. O app é identificado como **`com.juntaai.app`**.
+   **Atualizar**: a partir da 3.2.1 (assinada com a chave fixa do projeto), cada APK novo instala **por cima** do anterior (mesma
+   assinatura), sem desinstalar e sem perder o nome salvo. Quem tem uma versão até a 3.2.0-teste
+   (assinada com uma chave temporária da CI) desinstala **uma última vez** antes de instalar a 3.2.1.
    **A versão 3.0.0 não conversa com versões anteriores**: aparelhos com versões antigas não
    encontram as salas novas (nem o contrário), então todos precisam atualizar. Se você tinha uma
    versão anterior à 2.2.0 (identificador antigo `com.centraldejogos.app`), desinstale-a: as duas
@@ -114,6 +117,37 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 Crie `android/local.properties` com `sdk.dir=<caminho do Android SDK>` se o Gradle não encontrar o SDK.
 Para publicar na Play Store é preciso um build de release assinado (`./gradlew bundleRelease`).
+
+### Assinatura do APK (atualizar sem desinstalar)
+
+O Android só instala um APK por cima do app já instalado se o `applicationId` for o mesmo
+(`com.juntaai.app`), o `versionCode` for maior e a **assinatura for a mesma**. Por isso todo APK
+distribuído sai assinado com uma única chave fixa, que fica **fora do repositório**:
+
+- **Criar a chave (uma vez, pelo dono do projeto)**: `node scripts/criar-chave-assinatura.mjs`.
+  Cria `~/.juntaai/juntaai-app.jks`, grava caminho e senha em `~/.gradle/gradle.properties`
+  (`JUNTAAI_KEYSTORE`, `JUNTAAI_KEYSTORE_PASSWORD`, `JUNTAAI_KEY_ALIAS`, `JUNTAAI_KEY_PASSWORD`),
+  grava os 3 segredos da CI com o `gh` e escreve a impressão digital **pública** em
+  `android/signing-cert.sha256` (esse arquivo vai para o repositório). Ele se recusa a criar uma
+  segunda chave se a impressão digital ou o segredo já existirem; `--substituir-chave` é só para
+  quando a chave foi perdida de vez (todos terão de desinstalar).
+- **Backup**: guarde o `.jks` e a senha num lugar seguro. Perdê-los obriga todos a desinstalar.
+- **`gradle.properties` à mão**: o Gradle lê esse arquivo como ISO-8859-1, então letras acentuadas
+  no caminho (ex.: `C:/Users/José`) precisam ir como `é` — o script já grava assim.
+- **CI**: os segredos `JUNTAAI_KEYSTORE_BASE64` (o `.jks` em base64, numa linha só),
+  `JUNTAAI_KEYSTORE_PASSWORD` e `JUNTAAI_KEY_PASSWORD` assinam o APK (o alias `juntaai` não é
+  segredo), e um passo confere o certificado contra `android/signing-cert.sha256`: um push na
+  `main` sem esse arquivo ou com outra assinatura falha. Para gravar os segredos sem o script:
+  `node -e "process.stdout.write(require('fs').readFileSync(process.argv[1]).toString('base64'))" ~/.juntaai/juntaai-app.jks | gh secret set JUNTAAI_KEYSTORE_BASE64`
+  e `gh secret set JUNTAAI_KEYSTORE_PASSWORD` / `gh secret set JUNTAAI_KEY_PASSWORD` (a senha está
+  em `~/.gradle/gradle.properties`), ou pela página Settings › Secrets and variables › Actions do
+  repositório (não use `certutil -encode`, que quebra o base64 em várias linhas).
+- **Ordem**: grave os segredos **antes** de fazer commit de `android/signing-cert.sha256`, e não
+  publique nenhum APK 3.2.1+ antes de a CI da `main` confirmar o certificado.
+- **Sem a chave** (outra máquina, PR de fork): o build usa a chave de depuração local. O APK
+  funciona, mas não atualiza um app instalado a partir dos releases.
+- **Versão**: a cada release, suba `versionCode` (sempre maior) e a versão em `package.json`,
+  `public/core/api.js` e `android/app/build.gradle` (o `npm test` confere que estão iguais).
 
 ## Host em um computador (opcional)
 

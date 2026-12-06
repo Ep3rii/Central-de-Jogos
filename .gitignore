@@ -13,3 +13,8 @@ build/
 .idea/
 .vscode/
 tests/e2e/out/
+
+# Chaves de assinatura nunca vão para o repositório (a impressão digital pública android/signing-cert.sha256 pode ir).
+*.jks
+*.keystore
+*.p12

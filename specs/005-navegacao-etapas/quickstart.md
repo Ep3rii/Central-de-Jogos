@@ -28,8 +28,13 @@ lista de salas e o nome da sala, percorre Início/Criar/Entrar, entrada do jogad
 
 ## Manual — app Android (emulador e aparelhos reais)
 
-1. Desinstale/limpe os dados do app e abra: o campo de nome aparece aberto; "Criar sala" e "Entrar
-   na sala" ficam inativos com a dica. Digite o nome e toque Concluir: aparece "Olá, <nome>" com o
+0. **Atualização** (vale quando a versão instalada já é a 3.2.1 ou posterior, assinada com a chave
+   fixa): com ela instalada e um nome salvo, instale um APK mais novo por cima, sem desinstalar — o
+   Android trata como atualização e "Olá, <nome>" continua. Quem tem a 3.2.0-teste ou anterior
+   (chave temporária da CI) desinstala uma última vez antes da 3.2.1; aí a primeira verificação
+   real deste passo é com a versão seguinte.
+1. Limpe os dados do app (Configurações › Apps › JuntaAí › Armazenamento) e abra: o campo de nome
+   aparece aberto; "Criar sala" e "Entrar na sala" ficam inativos com a dica. Digite o nome e toque Concluir: aparece "Olá, <nome>" com o
    lápis.
 2. Toque no lápis, apague o nome e confirme: o nome anterior continua.
 3. **Criar sala**: o nome da sala vem "Sala de <nome>"; nenhum jogo selecionado; toque em Jogo da

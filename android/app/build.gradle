@@ -7,14 +7,29 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Assinatura fixa do JuntaAí: com a mesma chave em todas as versões, o Android instala cada APK
+// novo por cima do anterior (atualização, sem desinstalar). A chave fica FORA do repositório:
+// variáveis de ambiente (CI, a partir dos segredos do GitHub) ou ~/.gradle/gradle.properties
+// (builds locais, criadas por `node scripts/criar-chave-assinatura.mjs`). Sem elas, o build usa a
+// chave de depuração da máquina — serve para testar, mas não atualiza APKs de outra origem.
+def juntaaiSigning = { String key ->
+    def v = System.getenv(key) ?: project.findProperty(key)
+    return v ? v.toString() : null
+}
+def juntaaiKeystore = juntaaiSigning('JUNTAAI_KEYSTORE')
+def juntaaiSigned = juntaaiKeystore != null && file(juntaaiKeystore).isFile()
+if (juntaaiKeystore != null && !juntaaiSigned) {
+    throw new GradleException("JUNTAAI_KEYSTORE aponta para um arquivo que não existe: ${juntaaiKeystore}")
+}
+
 android {
     namespace = "com.juntaai.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.juntaai.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 13
-        versionName "3.2.0"
+        versionCode 14
+        versionName "3.2.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +37,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (juntaaiSigned) {
+            juntaai {
+                storeFile file(juntaaiKeystore)
+                storePassword juntaaiSigning('JUNTAAI_KEYSTORE_PASSWORD')
+                keyAlias juntaaiSigning('JUNTAAI_KEY_ALIAS') ?: 'juntaai'
+                keyPassword juntaaiSigning('JUNTAAI_KEY_PASSWORD') ?: juntaaiSigning('JUNTAAI_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (juntaaiSigned) {
+                signingConfig signingConfigs.juntaai
+            }
+        }
         release {
+            if (juntaaiSigned) {
+                signingConfig signingConfigs.juntaai
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
