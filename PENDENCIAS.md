@@ -63,6 +63,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-06 — Publicada a v3.2.2-teste (CI verde, certificado 65f981… e versionCode 15 conferidos); T022 concluída — avança P18 e P19 (falta T023 em aparelhos reais).
 - 2026-12-06 — 3.2.2 (versionCode 15): feature 006 implementada (Início com selo e ações embaixo, Criar com jogo lembrado e cores por jogo, Entrar com radar/fases/QR principal, poses do mascote, animações com reduzir movimento, vibração; revisão independente com 6 correções) — avança P19 (falta aprovação em aparelhos) e P18 (primeira atualização por cima da 3.2.1).
 - 2026-12-06 — Spec 006: `/speckit-tasks` (23 tarefas por história) — avança P19.
 - 2026-12-06 — Spec 006: `/speckit-plan` (último jogo em `juntaai.lastGame`, metadados opcionais do plugin, cor por jogo da paleta, fases de Entrar com radar, poses SVG do mascote, vibração pela WebView com `VIBRATE`) — avança P19.

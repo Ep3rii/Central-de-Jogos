@@ -120,7 +120,7 @@ sentir a vibração — spec › US4.
 - [X] T019 Rodar o E2E e `npm test`; corrigir os defeitos encontrados (em qualquer arquivo).
 - [X] T020 [P] Atualizar `README.md` (Criar sala com jogo lembrado, Entrar com radar/QR/"Outras formas de entrar", vibração e permissão `VIBRATE`, poses do mascote) e o contrato em `specs/006-polimento-central/contracts/central-ui.md` se algo mudou na implementação.
 - [X] T021 `npm test`, `npx cap sync android`, `android/gradlew.bat assembleDebug` (assinado com a chave fixa) e emulador: S10e e Tab em retrato e paisagem, com e sem "reduzir movimento"; percorrer o [quickstart.md](./quickstart.md) › Manual 2–8 com capturas.
-- [ ] T022 Revisão independente (código + E2E) e correção dos achados; versão 3.2.2 (`package.json`, `package-lock.json`, `public/core/api.js`, `android/app/build.gradle` com `versionCode 15`); `PENDENCIAS.md` (P19 implementada); commit, CI verde (com a conferência do certificado) e release `v3.2.2-teste` como pré-lançamento.
+- [X] T022 Revisão independente (código + E2E) e correção dos achados; versão 3.2.2 (`package.json`, `package-lock.json`, `public/core/api.js`, `android/app/build.gradle` com `versionCode 15`); `PENDENCIAS.md` (P19 implementada); commit, CI verde (com a conferência do certificado) e release `v3.2.2-teste` como pré-lançamento.
 - [ ] T023 Dono do produto: instalar a 3.2.2 **por cima** da 3.2.1 num aparelho real mantendo "Olá, <nome>" (SC-007; fecha a P18), validar o quickstart.md › Manual em **2 aparelhos reais** e aprovar as poses e a nova Entrar (SC-008); registrar em `PENDENCIAS.md`.
 
 ---
