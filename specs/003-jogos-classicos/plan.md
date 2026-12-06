@@ -13,8 +13,10 @@ terão cada um seu próprio ciclo de plano e tarefas, reaproveitando esta base.
 
 Criar no núcleo compartilhado uma **base de partidas por turnos** (`public/core/match/`) que recebe
 um módulo de regras (estado, jogadas legais, resultado, visão por assento, IA) e produz um plugin
-comum da central — sem mudar o Bingo e com uma única extensão opcional no contrato de plugins
-(aviso de conexão de jogador e relógio injetável). Sobre ela, o **Jogo da Velha** com computador
+comum da central — sem mudar o Bingo e com quatro extensões **opcionais** e retrocompatíveis no
+contrato de plugins: aviso de conexão de jogador (`onPlayerStatus`), retenção de quem está sentado
+numa partida (`holdsPlayer`), relógio injetável (`ctx.now`) e placar preservado na sala
+(`ctx.session`). Sobre ela, o **Jogo da Velha** com computador
 (minimax) e, no cliente, uma **interface comum de mesas** (`public/js/match-ui.js`) usada por todos
 os futuros jogos de turnos, na identidade JuntaAí (seletor e confirmações próprios).
 
@@ -117,7 +119,10 @@ specs/001-central-jogos-bingo/contracts/game-plugin.md   # documenta onPlayerSta
 tests/
 ├── velha.test.js                # regras do Jogo da Velha
 ├── match-tables.test.js         # modos, fila, rodadas, revanche (troca de assento), limites de
-│                                #   rodada, entrada/saída, espectadores, demo só no host
+│                                #   rodada e troca de modo
+├── match-spectators.test.js     # espectadores (troca de mesa, volta à lista), entrada/saída no
+│                                #   meio da rodada
+├── match-cpu.test.js            # mesas cpu e demo (rodadas, revanche, placar vsCpu, demo só no host)
 ├── match-reconnect.test.js      # prazo de 5 min, reivindicação, relógio simulado; holdsPlayer
 │                                #   com hub.sweepStale e REMOVE_AFTER reais; avisos de conexão
 ├── match-scoreboard.test.js     # regras do placar; sobrevive a endGame + startGame

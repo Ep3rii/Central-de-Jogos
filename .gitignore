@@ -4,3 +4,11 @@ node_modules/
 Thumbs.db
 .env
 .claude/settings.local.json
+dist/
+build/
+.env*
+*.tmp
+*.swp
+.playwright-mcp/
+.idea/
+.vscode/
