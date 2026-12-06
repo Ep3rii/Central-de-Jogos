@@ -3,7 +3,8 @@ import { h, clear, fill, add, toast, setStatus, modal, speak, keepAwake, vibrate
 import { post, getInfo, connect, setTransport } from './net.js';
 import { createGameSlot } from './games.js';
 import { qrSvg } from '../core/api.js';
-import { isNative, getAppPlugin, listen, defaultRoomName } from './platform.js';
+import { isNative, getAppPlugin, listen, defaultRoomName, savedName } from './platform.js';
+import { createHostPlayer } from './host-player.js';
 import { startNativeHost, stopNativeHost } from './native-host.js';
 
 const app = document.getElementById('app');
@@ -45,10 +46,25 @@ const lobbyView = h('div.grid-2');
 const invitePanel = h('section.panel.invite');
 const playersPanel = h('section.panel');
 const catalogPanel = h('section.panel');
-lobbyView.append(invitePanel, h('div.stack', null, playersPanel, catalogPanel));
+const playBtnLobby = h('button.block', { type: 'button', onclick: () => togglePlay() });
+const playPanel = h(
+  'section.panel',
+  null,
+  h('h2', null, '🎮 Você também joga?'),
+  h('p.muted.small', { style: { marginTop: 0 } }, 'Entre na sala como jogador neste mesmo aparelho. O painel do host continua aqui.'),
+  playBtnLobby
+);
+lobbyView.append(invitePanel, h('div.stack', null, playPanel, playersPanel, catalogPanel));
 
 const gameTitle = h('h1');
 const playerCount = h('button.chip', { type: 'button', onclick: () => openPlayersModal(), title: 'Ver e remover jogadores' });
+const playBtnGame = h('button', { type: 'button', onclick: () => togglePlay() });
+const tabPanel = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('panel') }, '🎛️ Painel');
+const tabPlay = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('play') }, '🎮 Minha jogada');
+const tabs = h('div.host-tabs', { role: 'tablist', 'aria-label': 'Painel ou sua jogada', hidden: true }, tabPanel, tabPlay);
+const hostPane = h('div.host-pane', { id: 'game-slot' });
+const playPane = h('div.host-play-pane');
+const split = h('div.host-split', { dataset: { tab: 'panel' } }, hostPane, playPane);
 const gameView = h(
   'div',
   null,
@@ -57,12 +73,14 @@ const gameView = h(
     null,
     gameTitle,
     playerCount,
+    playBtnGame,
     h('button', { type: 'button', onclick: openInviteModal }, '📲 Convidar'),
     h('button.danger', { type: 'button', onclick: endGame }, 'Encerrar jogo')
   ),
-  h('div', { id: 'game-slot' })
+  tabs,
+  split
 );
-const slot = createGameSlot(gameView.querySelector('#game-slot'), (gameId) => ({
+const slot = createGameSlot(hostPane, (gameId) => ({
   role: 'host',
   me: null,
   send: (type, payload) => action('game', type, payload).then((d) => d.result),
@@ -72,6 +90,70 @@ const slot = createGameSlot(gameView.querySelector('#game-slot'), (gameId) => ({
   speak,
   gameId,
 }));
+
+// ---------- P7: o host também joga ----------
+
+const hostPlayer = createHostPlayer({ root: playPane, onChange: syncPlay, persist: !NATIVE });
+
+function setTab(tab) {
+  split.dataset.tab = tab;
+  tabPanel.setAttribute('aria-selected', String(tab === 'panel'));
+  tabPlay.setAttribute('aria-selected', String(tab === 'play'));
+}
+
+function syncPlay(playing) {
+  split.classList.toggle('playing', playing);
+  tabs.hidden = !playing;
+  if (!playing) setTab('panel');
+  const label = playing ? '✓ Jogando — sair do jogo' : '🎮 Jogar também';
+  playBtnLobby.textContent = label;
+  playBtnGame.textContent = playing ? '✓ Jogando' : '🎮 Jogar também';
+  playBtnGame.title = playing ? 'Você está jogando neste aparelho. Toque para parar.' : 'Jogar também neste aparelho';
+  playBtnLobby.classList.toggle('primary', !playing);
+}
+
+function togglePlay() {
+  if (hostPlayer.playing) {
+    if (!confirm('Parar de jogar? Você sai da sala como jogador (o painel do host continua).')) return;
+    hostPlayer.leave();
+    return;
+  }
+  const input = h('input', {
+    maxlength: 20,
+    autocomplete: 'nickname',
+    placeholder: 'Seu apelido',
+    value: savedName() || '',
+    'aria-label': 'Seu apelido',
+    required: true,
+  });
+  const submit = h('button.primary.block.big', { type: 'submit' }, 'Entrar no jogo');
+  const form = h(
+    'form.stack',
+    null,
+    h('p.muted', { style: { margin: 0 } }, 'Você vai aparecer na lista de jogadores e receber sua cartela como todos.'),
+    h('label.field', null, h('span', null, 'Seu apelido'), input),
+    submit
+  );
+  const close = modal('🎮 Jogar também', form);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) return input.focus();
+    submit.disabled = true;
+    try {
+      const finalName = await hostPlayer.join(name);
+      close();
+      if (gameActive) setTab('play');
+      toast(`Você está jogando como ${finalName}.`, 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+      submit.disabled = false;
+    }
+  });
+  setTimeout(() => input.focus(), 50);
+}
+
+syncPlay(false);
 
 // ---------- ações ----------
 
@@ -448,6 +530,7 @@ async function boot() {
   if (key) sessionStorage.setItem(KEY_STORE, key);
   refreshInvite();
   keepAwake();
+  hostPlayer.resume();
   if (conn) conn.close();
   let wasOffline = false;
   conn = connect({

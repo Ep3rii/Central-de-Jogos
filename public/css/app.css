@@ -942,3 +942,82 @@ select:disabled {
     content: none;
   }
 }
+
+/* ---------- P7: host também joga (abas painel / minha jogada) ---------- */
+.host-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.host-tabs .tab {
+  flex: 1;
+}
+
+.host-tabs .tab[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+
+.host-split .host-play-pane {
+  display: none;
+}
+
+.host-split.playing[data-tab='play'] .host-pane {
+  display: none;
+}
+
+.host-split.playing[data-tab='play'] .host-play-pane {
+  display: block;
+}
+
+.host-play-wait {
+  text-align: center;
+}
+
+/* Tela embutida: o botão BINGO fica logo abaixo da bola atual, dentro do painel (não fixo na
+   tela inteira e sem cobrir a última linha da cartela). */
+.host-play-pane .bingo-player {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.host-play-pane .bingo-player > * {
+  order: 2;
+}
+
+.host-play-pane .bingo-player > .status-bar {
+  order: 0;
+}
+
+.host-play-pane .claim-bar {
+  order: 1;
+  position: static;
+  padding: 12px 0 0;
+  background: none;
+}
+
+/* Tela larga (tablet em paisagem, computador): painel e jogada lado a lado. */
+@media (min-width: 1100px) {
+  .host-split.playing {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .host-split.playing .host-pane,
+  .host-split.playing .host-play-pane {
+    display: block !important;
+  }
+
+  .host-split.playing .host-pane .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .host-tabs {
+    display: none !important;
+  }
+}

@@ -51,6 +51,9 @@ function clone(obj) {
 }
 
 /** Transporte em processo para o painel do host (req.local = true). */
+/** Intervalo do sinal de vida do jogador em processo (igual ao do transporte HTTP). */
+const PING_MS = 10000;
+
 export function createLocalTransport(api) {
   function call(method, path, query, body) {
     return api.handle({
@@ -125,9 +128,19 @@ export function createLocalTransport(api) {
       };
       deliver(() => onStatus('online'));
       detach = out.open(stream) || null;
+      // Jogador em processo (P7, host que também joga): mesmo sinal de vida do transporte HTTP,
+      // senão o servidor considera a conexão morta após 35 s e a derruba.
+      const ping =
+        as === 'player' && pid
+          ? setInterval(() => {
+              if (!closed) call('POST', '/api/ping', '', { pid });
+            }, PING_MS)
+          : null;
+      if (ping && ping.unref) ping.unref();
       return {
         close() {
           closed = true;
+          if (ping) clearInterval(ping);
           const d = detach;
           detach = null;
           if (d) d();

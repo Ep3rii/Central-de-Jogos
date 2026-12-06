@@ -463,8 +463,10 @@ function mountPlayer(root, api) {
         const me = api.me;
         if (me && ev.playerId === me.id) {
           api.vibrate([100, 50, 100, 50, 300]);
-          celebrate('BINGO!', 'Você venceu! 🎉');
-        } else {
+          // No painel do host a tela do host já comemora; aqui só um aviso.
+          if (api.embedded) api.toast('🏆 Você fez BINGO!', 'success');
+          else celebrate('BINGO!', 'Você venceu! 🎉');
+        } else if (!api.embedded) {
           celebrate('BINGO!', `${ev.name} venceu!`);
         }
       } else if (ev.kind === 'round') {
