@@ -1,381 +1,301 @@
-// Central (tela inicial do app): nome, catálogo de jogos, salas na rede e entrada por endereço.
-import { h, fill, toast } from './ui.js';
-import { icon, mascot, gameArt } from './icons.js';
-import { catalog } from '../core/games/index.js';
-import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName, uniqueRoomName } from './platform.js';
-import { scannerSupported, openScanner, scannerOpen, closeScanner } from './qr-scanner.js';
-import { parseAddress, playerUrl } from './address.js';
+// Central (tela inicial do app): casca com três etapas — Início, Criar sala e Entrar na sala —
+// guiadas pelo histórico do navegador. Contrato: specs/005-navegacao-etapas/contracts/central-navigation.md.
+// Cada etapa é um módulo { el, title, enter(state), leave(), pause?(), resume?() }.
+import { h, fill } from './ui.js';
+import { icon, mascot } from './icons.js';
+import { isNative, getLocalServer, getAppPlugin, listen, NAME_KEY, savedName } from './platform.js';
+import { scannerOpen, closeScanner } from './qr-scanner.js';
+import { viewFromState, backAction, commitName, canProceed, MAX_NAME } from './central-nav.js';
+import { createCreateView } from './central-create.js';
+import { createJoinView } from './central-join.js';
 
 const NATIVE = isNative();
 const app = document.getElementById('app');
-const ROOM_TIMEOUT_MS = 3000;
-const ROOM_REFRESH_MS = 8000;
-/** Consultas seguidas sem resposta até a sala sair da lista. */
-const ROOM_MAX_FAILS = 3;
+const server = NATIVE ? getLocalServer() : null;
+const appPlugin = NATIVE ? getAppPlugin() : null;
+const listenerHandles = [];
 
-// ---------- nome ----------
+// ---------- contexto compartilhado pelas etapas ----------
+
+const ctx = {
+  native: NATIVE,
+  server,
+  getName: () => savedName(),
+  /** Guarda o rascunho da etapa atual no histórico (sobrevive a girar, recarregar e bfcache). */
+  saveDraft(draft) {
+    const state = history.state && typeof history.state === 'object' ? history.state : {};
+    if (!state.juntaaiView) return;
+    history.replaceState({ ...state, draft }, '', location.pathname);
+  },
+};
+
+// ---------- Início: cabeçalho do nome (sem-nome / com-nome / editando) + dois caminhos ----------
+// data-model.md › PerfilLocal: o nome é salvo só ao confirmar (Concluir/Enter ou perder o foco).
 
 const nameInput = h('input', {
   id: 'my-name',
-  maxlength: 20,
+  maxlength: MAX_NAME,
   autocomplete: 'nickname',
+  autocapitalize: 'words',
   enterkeyhint: 'done',
   placeholder: 'Como a galera te chama?',
   value: savedName(),
+  'aria-describedby': 'my-name-hint',
 });
-const nameError = h('p.form-error', { id: 'my-name-error', role: 'alert' });
-nameInput.addEventListener('input', () => {
-  if (nameInput.value.trim()) {
-    nameError.textContent = '';
-    nameInput.removeAttribute('aria-invalid');
-  }
-  try {
-    localStorage.setItem(NAME_KEY, nameInput.value.trim());
-  } catch {
-    /* ignorado */
-  }
-});
-nameInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') nameInput.blur();
-});
-const currentName = () => nameInput.value.trim();
-
-const namePanel = h(
+const nameHint = h('p.field-hint', { id: 'my-name-hint' });
+// Concluir: o mousedown não tira o foco do campo; o clique tira (e o blur confirma).
+const nameDone = h(
+  'button.icon-btn.name-done',
+  { type: 'button', 'aria-label': 'Concluir', onmousedown: (e) => e.preventDefault(), onclick: () => finishEditing() },
+  icon('check')
+);
+const nameField = h(
   'div.name-field',
   null,
   h('label.field', { for: 'my-name' }, h('span', null, icon('user'), 'Seu nome')),
-  nameInput,
-  nameError,
-  h('p.field-hint', null, 'Aparece para a galera e dá nome à sua sala.')
+  h('div.name-row', null, nameInput, nameDone),
+  nameHint
 );
 
-// ---------- catálogo ----------
+const greetingName = h('strong.greeting-name');
+const editBtn = h('button.icon-btn.edit-name', { type: 'button', id: 'edit-name', 'aria-label': 'Editar nome', onclick: startEditing }, icon('edit'));
+const greeting = h('div.greeting', null, h('p.greeting-text', null, 'Olá, ', greetingName), editBtn);
 
-function playersText(g) {
-  if (!g.minPlayers && !g.maxPlayers) return null;
-  if (g.maxPlayers && g.maxPlayers >= 100) return `${g.minPlayers || 1}+ jogadores`;
-  return `${g.minPlayers || 1}–${g.maxPlayers} jogadores`;
-}
+/** true enquanto o campo está aberto com um nome já salvo (estado "editando"). */
+let editing = false;
 
-/** Nomes das salas já vistas na rede (o anunciado e o informado por /api/room). */
-function knownRoomNames() {
-  const names = [];
-  for (const r of rooms.values()) {
-    names.push(r.name);
-    if (r.info && r.info.roomName) names.push(r.info.roomName);
-  }
-  return names;
-}
-
-function createRoom(game) {
-  const name = currentName();
-  if (!name) {
-    // A sala leva o nome de quem a cria ("Sala de Ana"): sem nome, todas seriam iguais na lista.
-    nameError.textContent = 'Digite seu nome para criar uma sala.';
-    nameInput.setAttribute('aria-invalid', 'true');
-    nameInput.setAttribute('aria-describedby', nameError.id);
-    namePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    nameInput.focus({ preventScroll: true });
-    return;
-  }
-  try {
-    localStorage.setItem(NAME_KEY, name);
-  } catch {
-    /* ignorado */
-  }
-  const qs = new URLSearchParams({ game: game.id });
-  if (NATIVE) qs.set('room', uniqueRoomName(`Sala de ${name}`, knownRoomNames()));
-  // replace: o "voltar" a partir do painel nunca reabre uma página que cria sala.
-  location.replace(NATIVE ? `/host.html?${qs}` : `/host?${qs}`);
-}
-
-function joinGame() {
-  if (NATIVE) {
-    roomsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (!rooms.size) setTimeout(() => addressInput.focus(), 350);
-    return;
-  }
-  // Navegador servido por um host Node.js: a tela do jogador desta sala.
-  location.href = playerUrl('/', { name: currentName() });
-}
-
-const games = catalog();
-let selectedGame = games[0] || null;
-const gameButtons = new Map();
-const createLabel = h('span');
-const createBtn = h('button.primary.big.block', { type: 'button', id: 'create-room', onclick: () => selectedGame && createRoom(selectedGame) }, icon('plus'), createLabel);
-const joinCount = h('span.join-count');
-const joinBtn = h('button.block.join-btn', { type: 'button', onclick: () => joinGame(selectedGame) }, icon('enter'), h('span', null, 'Entrar numa sala'), joinCount);
-
-function selectGame(g) {
-  selectedGame = g;
-  for (const [id, btn] of gameButtons) btn.setAttribute('aria-pressed', String(id === g.id));
-  createLabel.textContent = games.length > 1 ? `Criar sala de ${g.name}` : 'Criar sala';
-  createBtn.disabled = false;
-}
-
-const catalogPanel = h(
-  'section.section',
-  { 'aria-labelledby': 'jogos-title' },
-  h('h2', { id: 'jogos-title' }, icon('games'), 'Escolha o jogo'),
+const hero = h(
+  'header.central-hero',
+  null,
   h(
-    'div.app-games',
-    { role: 'group', 'aria-label': 'Jogos disponíveis' },
-    games.map((g) => {
-      const btn = h(
-        'button.app-game',
-        { type: 'button', 'aria-pressed': 'false', onclick: () => selectGame(g) },
-        h('span.app-game-check', { 'aria-hidden': 'true' }, icon('check')),
-        gameArt(g),
-        h('span.app-game-name', null, g.name),
-        playersText(g) ? h('span.app-game-meta', null, icon('users'), playersText(g)) : null,
-        h('span.app-game-desc', null, g.description)
-      );
-      gameButtons.set(g.id, btn);
-      return btn;
-    }),
-    h(
-      'div.app-game.soon',
-      { 'aria-disabled': 'true' },
-      h('span.game-art.soon-art', { 'aria-hidden': 'true' }, icon('sparkles')),
-      h('span.app-game-name', null, 'Mais jogos'),
-      h('span.app-game-desc', null, 'Em breve na central.')
-    )
-  )
+    'div.hero-top',
+    null,
+    mascot('mascot hero-mascot'),
+    h('div.hero-text', null, h('h1.wordmark', null, 'Junta', h('span', null, 'Aí')), h('p', null, 'Jogos em grupo no celular, na mesma rede.'))
+  ),
+  h('div.hero-name', null, greeting, nameField)
 );
 
-const actionBar = h('div.action-bar', null, h('div.action-bar-inner', null, createBtn, joinBtn));
-if (selectedGame) selectGame(selectedGame);
-else {
-  createLabel.textContent = 'Criar sala';
-  createBtn.disabled = true;
+/** Mostra o estado do cabeçalho conforme o nome salvo e a edição em curso. */
+function renderName() {
+  const saved = savedName();
+  const hasName = canProceed(saved);
+  if (!hasName) editing = false;
+  const open = editing || !hasName;
+  hero.dataset.nameState = !hasName ? 'sem-nome' : editing ? 'editando' : 'com-nome';
+  nameField.hidden = !open;
+  greeting.hidden = open;
+  greetingName.textContent = saved;
+  updateStartButtons();
 }
 
-// ---------- salas na rede ----------
-
-/** name -> { name, host, port, info, status: 'loading'|'ok'|'error', seq } */
-const rooms = new Map();
-const roomsList = h('div.rooms');
-const searchStatus = h('p.muted.small', { role: 'status', 'aria-live': 'polite', style: { margin: '0 0 12px' } });
-let discoveryError = null;
-
-function hostForUrl(host) {
-  return String(host).includes(':') ? `[${host}]` : host;
-}
-
-function roomBase(r) {
-  return `http://${hostForUrl(r.host)}${Number(r.port) === 80 ? '' : `:${r.port}`}/`;
-}
-
-function enterRoom(base) {
-  const name = currentName();
+/** Salva o nome só ao confirmar; vazio mantém o anterior (commitName). */
+function confirmName() {
+  const name = commitName(nameInput.value, savedName());
   try {
     if (name) localStorage.setItem(NAME_KEY, name);
   } catch {
     /* ignorado */
   }
-  location.href = playerUrl(base, { name, app: NATIVE });
+  nameInput.value = name;
+  if (canProceed(name)) editing = false;
+  renderName();
+  return name;
 }
 
-async function fetchRoom(entry) {
-  const seq = (entry.seq = (entry.seq || 0) + 1);
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = setTimeout(() => ctrl && ctrl.abort(), ROOM_TIMEOUT_MS);
-  let info = null;
-  try {
-    const res = await fetch(`${roomBase(entry)}api/room`, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
-    const data = await res.json();
-    if (data && data.ok && data.app === 'juntaai') info = data;
-  } catch {
-    info = null;
-  } finally {
-    clearTimeout(timer);
+/** Concluir (teclado ou botão): confirma e leva o foco para o lápis. */
+function finishEditing() {
+  if (document.activeElement === nameInput) nameInput.blur();
+  else confirmName();
+  if (!greeting.hidden) editBtn.focus({ preventScroll: true });
+}
+
+function startEditing() {
+  editing = true;
+  nameInput.value = savedName();
+  renderName();
+  nameInput.focus();
+  nameInput.select();
+}
+
+nameInput.addEventListener('input', updateStartButtons);
+nameInput.addEventListener('blur', confirmName);
+nameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    finishEditing();
+  } else if (e.key === 'Escape' && canProceed(savedName())) {
+    // Desiste da edição: volta ao nome salvo.
+    nameInput.value = savedName();
+    finishEditing();
   }
-  if (rooms.get(entry.name) !== entry || entry.seq !== seq) return; // sala sumiu ou consulta mais nova
-  entry.fails = info ? 0 : (entry.fails || 0) + 1;
-  if (entry.fails >= ROOM_MAX_FAILS) {
-    // Sala fechada sem aviso de "serviceLost" (ex.: celular do host desligou).
-    rooms.delete(entry.name);
-    renderRooms();
-    return;
-  }
-  const status = info ? 'ok' : 'error';
-  const changed = status !== entry.status || JSON.stringify(info) !== JSON.stringify(entry.info);
-  entry.info = info;
-  entry.status = status;
-  if (changed) renderRooms();
-}
-
-function roomCard(r) {
-  const info = r.info;
-  const title = (info && info.roomName) || r.name;
-  let line;
-  if (r.status === 'loading') line = 'Consultando a sala…';
-  else if (!info) line = 'Sem resposta — toque para tentar entrar.';
-  else if (info.game) line = `${info.game.name} em andamento`;
-  else line = 'No lobby, aguardando o jogo';
-  return h(
-    'button.room-card',
-    {
-      type: 'button',
-      onclick: () => (r.status === 'ok' ? enterRoom(roomBase(r)) : probeAndEnter(roomBase(r), null)),
-      'aria-label': `Entrar em ${title}. ${line}${info ? `. ${info.players} jogador(es)` : ''}`,
-    },
-    info && info.game ? gameArt(info.game, 'game-art small') : h('span.game-art.small.room-art', { 'aria-hidden': 'true' }, icon('host')),
-    h(
-      'span.room-text',
-      null,
-      h('span.title', null, title),
-      h('span.desc', null, line),
-      h('span.addr', null, `${hostForUrl(r.host)}:${r.port}`)
-    ),
-    info ? h('span.chip', { title: 'Jogadores na sala' }, icon('users'), String(info.players)) : null
-  );
-}
-
-function renderRooms() {
-  if (!NATIVE) return;
-  joinCount.textContent = rooms.size ? ` · ${rooms.size} por perto` : '';
-  searchStatus.textContent = discoveryError
-    ? `Busca automática indisponível: ${discoveryError}`
-    : rooms.size
-      ? `${rooms.size} sala(s) encontrada(s). Toque para entrar.`
-      : 'Procurando salas na rede…';
-  if (!rooms.size) {
-    fill(
-      roomsList,
-      h(
-        'div.rooms-empty',
-        null,
-        h('p', null, 'Nenhuma sala encontrada ainda.'),
-        h(
-          'ul.tips',
-          null,
-          h('li', null, 'Fique na mesma rede Wi‑Fi do host — ou conecte-se ao roteador (hotspot) do celular dele.'),
-          h('li', null, 'O host precisa estar com o painel da sala aberto.'),
-          h('li', null, 'Algumas redes (ex.: de visitantes) bloqueiam a busca: digite o endereço mostrado pelo host abaixo.')
-        )
-      )
-    );
-    return;
-  }
-  const list = Array.from(rooms.values()).sort((a, b) => a.name.localeCompare(b.name));
-  fill(roomsList, list.map(roomCard));
-}
-
-const server = NATIVE ? getLocalServer() : null;
-let discovering = false;
-const listenerHandles = [];
-let refreshTimer = null;
-
-async function startDiscovery() {
-  if (!server || discovering) return;
-  discovering = true;
-  discoveryError = null;
-  renderRooms();
-  try {
-    await server.startDiscovery();
-  } catch (err) {
-    discovering = false;
-    discoveryError = (err && err.message) || 'erro desconhecido';
-    renderRooms();
-    return;
-  }
-  // A página pode ter sido ocultada (stopDiscovery) enquanto esperávamos.
-  if (!discovering || document.visibilityState !== 'visible') return;
-  clearInterval(refreshTimer);
-  refreshTimer = setInterval(() => {
-    for (const r of rooms.values()) fetchRoom(r);
-  }, ROOM_REFRESH_MS);
-}
-
-function stopDiscovery() {
-  clearInterval(refreshTimer);
-  refreshTimer = null;
-  if (!server || !discovering) return;
-  discovering = false;
-  Promise.resolve(server.stopDiscovery()).catch(() => {});
-}
-
-async function restartDiscovery() {
-  stopDiscovery();
-  rooms.clear();
-  renderRooms();
-  await startDiscovery();
-}
-
-if (server) {
-  listenerHandles.push(
-    listen(server, 'serviceFound', (s) => {
-      if (!s || !s.name || !s.host || !s.port) return;
-      const prev = rooms.get(s.name);
-      if (prev && prev.host === s.host && Number(prev.port) === Number(s.port)) return;
-      const entry = { name: String(s.name), host: String(s.host).replace(/^\//, ''), port: Number(s.port), info: null, status: 'loading' };
-      rooms.set(entry.name, entry);
-      renderRooms();
-      fetchRoom(entry);
-    }),
-    listen(server, 'serviceLost', (s) => {
-      if (s && rooms.delete(s.name)) renderRooms();
-    }),
-    listen(server, 'discoveryFailed', (e) => {
-      discovering = false;
-      clearInterval(refreshTimer);
-      discoveryError = `não foi possível iniciar a busca (código ${e && e.errorCode !== undefined ? e.errorCode : '?'})`;
-      renderRooms();
-    })
-  );
-}
-
-/**
- * Confere se a sala responde antes de navegar: sem isso a WebView fica em branco (sem permissão de
- * rede local) ou mostra a página de erro do Chromium (endereço errado).
- */
-async function probeAndEnter(base, button) {
-  const label = button ? button.textContent : '';
-  if (button) {
-    button.disabled = true;
-    button.textContent = 'Entrando…';
-  }
-  addressError.textContent = '';
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ROOM_TIMEOUT_MS);
-  let ok = false;
-  try {
-    const res = await fetch(`${base}api/room`, { cache: 'no-store', signal: ctrl.signal });
-    const data = await res.json();
-    ok = Boolean(data && data.ok && data.app === 'juntaai');
-  } catch {
-    ok = false;
-  } finally {
-    clearTimeout(timer);
-    if (button) {
-      button.disabled = false;
-      button.textContent = label;
-    }
-  }
-  if (ok) return enterRoom(base);
-  let msg = 'A sala não respondeu. Confira o endereço e se você está na mesma rede Wi‑Fi do host.';
-  if (discoveryError && /rede local/i.test(discoveryError)) msg += ' Permita o acesso à rede local nas configurações do app.';
-  addressError.textContent = msg;
-  if (!button) roomsPanel.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  return undefined;
-}
-
-// ---------- endereço digitado ----------
-
-const addressInput = h('input', {
-  id: 'room-address',
-  inputmode: 'url',
-  autocomplete: 'off',
-  autocapitalize: 'off',
-  spellcheck: 'false',
-  enterkeyhint: 'go',
-  placeholder: 'ex.: 192.168.0.10:8080',
 });
-const addressError = h('p.form-error', { role: 'alert' });
-const addressSubmit = h('button.primary', { type: 'submit' }, 'Entrar');
-// Rodapé fixo some enquanto o teclado está aberto (reserva para WebViews sem :has()).
+
+/** Com o campo em foco, tocar num botão não tira o foco antes do clique (o cabeçalho mudaria de altura). */
+const keepFocus = (e) => {
+  if (document.activeElement === nameInput) e.preventDefault();
+};
+const createBtn = h(
+  'button.primary.big.block',
+  { type: 'button', id: 'create-room', 'aria-describedby': 'my-name-hint', onmousedown: keepFocus, onclick: () => startFlow('criar') },
+  icon('plus'),
+  'Criar sala'
+);
+const joinBtn = h(
+  'button.big.block.join-btn',
+  { type: 'button', id: 'join-room', 'aria-describedby': 'my-name-hint', onmousedown: keepFocus, onclick: () => startFlow('entrar') },
+  icon('enter'),
+  'Entrar na sala'
+);
+
+function updateStartButtons() {
+  const ok = canProceed(nameField.hidden ? savedName() : commitName(nameInput.value, savedName()));
+  createBtn.disabled = !ok;
+  joinBtn.disabled = !ok;
+  nameHint.textContent = ok ? 'Aparece para a galera e dá nome à sua sala.' : 'Digite seu nome para continuar';
+}
+
+function startFlow(view) {
+  if (document.activeElement === nameInput) nameInput.blur();
+  if (!canProceed(confirmName())) {
+    nameInput.focus();
+    return;
+  }
+  go(view);
+}
+
+const noticeSlot = h('div.notice-slot');
+
+const inicioView = {
+  el: h('div.screen-body', null, noticeSlot, hero, h('div.start-actions', null, createBtn, joinBtn)),
+  title: null,
+  enter() {
+    renderName();
+  },
+  leave() {
+    editing = false;
+  },
+};
+
+// ---------- roteador ----------
+
+const views = {
+  inicio: inicioView,
+  criar: createCreateView(ctx),
+  entrar: createJoinView(ctx),
+};
+
+/** Moldura de cada etapa: seta "voltar" + título (Início não tem). */
+const screens = {};
+for (const [name, view] of Object.entries(views)) {
+  const title = view.title ? h('h1.screen-title', { tabindex: '-1' }, view.title) : null;
+  screens[name] = {
+    title,
+    el: h(
+      'section.screen',
+      { class: `screen-${name}`, dataset: { view: name } },
+      view.title
+        ? h(
+            'header.screen-head',
+            null,
+            h('button.icon-btn.screen-back', { type: 'button', 'aria-label': 'Voltar', onclick: screenBack }, icon('back')),
+            title
+          )
+        : null,
+      view.el
+    ),
+  };
+}
+
+const root = h('div.central');
+fill(app, root);
+
+let currentName = null;
+let backPending = false;
+let backTimer = null;
+
+/** Mostra a etapa `name` (sem mexer no histórico). */
+function show(name, state = null, { focus = false } = {}) {
+  if (name !== 'inicio' && !canProceed(savedName())) name = 'inicio';
+  if (currentName && currentName !== name) views[currentName].leave();
+  const changed = currentName !== name;
+  currentName = name;
+  // Atributo na página (sem :has()): o CSS ajusta a barra fixa e os avisos de cada etapa.
+  document.body.dataset.view = name;
+  if (changed) {
+    fill(root, screens[name].el);
+    window.scrollTo(0, 0);
+    views[name].enter(state);
+  }
+  if (focus && screens[name].title) screens[name].title.focus({ preventScroll: true });
+}
+
+/** Início → Criar/Entrar: uma entrada acima do Início, nunca mais. */
+function go(name) {
+  const state = { juntaaiView: name };
+  if (history.state && history.state.juntaaiView) history.replaceState(state, '', location.pathname);
+  else history.pushState(state, '', location.pathname);
+  show(name, state, { focus: true });
+}
+
+/** Volta para o Início pelo histórico (trava contra toque duplo até o popstate). */
+function historyBack() {
+  if (backPending) return;
+  backPending = true;
+  clearTimeout(backTimer);
+  backTimer = setTimeout(() => (backPending = false), 1000);
+  history.back();
+}
+
+/** Seta da tela: decide pelo history.state, nunca por canGoBack. */
+function screenBack() {
+  if (history.state && history.state.juntaaiView) historyBack();
+  else {
+    history.replaceState(null, '', location.pathname);
+    show('inicio');
+  }
+}
+
+window.addEventListener('popstate', (e) => {
+  backPending = false;
+  clearTimeout(backTimer);
+  show(viewFromState(e.state, { hasName: canProceed(savedName()) }), e.state);
+});
+
+// ---------- aviso ao voltar de uma sala (?aviso=closed|kicked|left) ----------
+
+{
+  const AVISOS = {
+    closed: ['A sala foi encerrada pelo host.', 'info'],
+    kicked: ['Você foi removido da sala pelo host.', 'error'],
+    left: ['Você saiu da sala.', 'info'],
+  };
+  const params = new URLSearchParams(location.search);
+  const aviso = AVISOS[params.get('aviso')];
+  if (params.has('aviso')) history.replaceState(null, '', location.pathname);
+  if (aviso) {
+    const banner = h(
+      'div.notice-banner',
+      { role: 'alert', class: aviso[1] === 'error' ? 'is-error' : null },
+      h('span', null, aviso[0]),
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar aviso', onclick: () => banner.remove() }, icon('close'))
+    );
+    // Só o aviso fixo no topo do Início: um aviso temporário embaixo cobriria os dois botões (FR-015).
+    noticeSlot.append(banner);
+  }
+}
+
+// ---------- carga: a etapa volta pelo history.state (recarga, bfcache, volta do jogador) ----------
+
+{
+  const state = history.state;
+  const initial = viewFromState(state, { hasName: canProceed(savedName()) });
+  if (state && state.juntaaiView && initial === 'inicio') history.replaceState(null, '', location.pathname);
+  show(initial, initial === 'inicio' ? null : state);
+}
+
+// ---------- teclado: barra fixa some enquanto se digita ----------
+
 document.addEventListener('focusin', (e) => {
   if (e.target instanceof HTMLInputElement) document.body.classList.add('typing');
 });
@@ -385,182 +305,83 @@ document.addEventListener('focusout', () => {
   }, 0);
 });
 // Fechar o teclado pelo botão "voltar" não tira o foco do campo: quando a área visível volta ao
-// tamanho cheio, tiramos o foco para o rodapé reaparecer.
+// tamanho cheio, tiramos o foco para a barra fixa reaparecer. Girar o aparelho muda a largura:
+// a "altura cheia" recomeça da nova orientação, sem tirar o foco nem confirmar um nome pela metade.
+// Nada é reconstruído aqui: só a classe `typing` e a rolagem até o campo (FR-014).
 if (window.visualViewport) {
-  let fullHeight = window.visualViewport.height;
-  window.visualViewport.addEventListener('resize', () => {
-    const h = window.visualViewport.height;
-    if (h > fullHeight) fullHeight = h;
+  const vv = window.visualViewport;
+  /** Maior altura vista em cada largura (retrato e paisagem têm a sua). */
+  const fullByWidth = new Map();
+  const widthKey = () => Math.round(vv.width);
+  let lastWidth = widthKey();
+  let lastHeight = vv.height;
+  fullByWidth.set(lastWidth, vv.height);
+  let keepTimer = 0;
+  vv.addEventListener('resize', () => {
+    const height = vv.height;
+    const w = widthKey();
+    const grew = height - lastHeight;
+    lastHeight = height;
+    const full = Math.max(fullByWidth.get(w) || 0, height);
+    fullByWidth.set(w, full);
     const el = document.activeElement;
-    if (h >= fullHeight - 60 && el instanceof HTMLInputElement) el.blur();
+    const editing = el instanceof HTMLInputElement;
+    if (Math.abs(w - lastWidth) > 1) {
+      // Girou: sem campo em edição a barra fixa volta já; com o teclado aberto, espera ele fechar.
+      lastWidth = w;
+      if (!editing) document.body.classList.remove('typing');
+    } else if (editing && grew > 60 && height >= full - 60) {
+      // A área visível voltou ao tamanho cheio (teclado fechado pelo "voltar"): sai do campo.
+      el.blur();
+      return;
+    }
+    // Teclado aberto (ou girou com ele aberto): o campo em edição continua à vista.
+    if (editing && height < full - 60) {
+      clearTimeout(keepTimer);
+      keepTimer = setTimeout(() => {
+        if (document.activeElement === el) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }, 120);
+    }
   });
 }
 
-const addressForm = h(
-  'form',
-  {
-    novalidate: true,
-    onsubmit: (e) => {
-      e.preventDefault();
-      const parsed = parseAddress(addressInput.value);
-      if (!parsed) {
-        addressError.textContent = 'Endereço inválido. Use o IP (ex.: 192.168.0.10), IP:porta ou o endereço completo.';
-        addressInput.focus();
-        return;
-      }
-      if (!usableInApp(parsed)) {
-        addressError.textContent = 'No app, use o endereço IP mostrado pelo host (ex.: 192.168.0.10:8080).';
-        addressInput.focus();
-        return;
-      }
-      addressError.textContent = '';
-      probeAndEnter(parsed.base, addressSubmit);
-    },
-  },
-  h('label.field', { for: 'room-address' }, h('span', null, icon('keyboard'), 'Digitar endereço da sala')),
-  h('div.row', null, h('div.grow', null, addressInput), addressSubmit),
-  addressError
-);
-addressInput.addEventListener('input', () => {
-  addressError.textContent = '';
+// ---------- ciclo de vida da página ----------
+
+document.addEventListener('visibilitychange', () => {
+  const view = views[currentName];
+  if (document.visibilityState === 'visible') {
+    if (view.resume) view.resume();
+  } else if (view.pause) view.pause();
 });
 
-/** No app só endereços IP abrem dentro da WebView (nomes abririam o navegador externo). */
-function usableInApp(parsed) {
-  return !NATIVE || /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.host);
+// Android 17+: o app pede a permissão de rede local ao abrir; quando concedida, busca de novo.
+window.addEventListener('localnetworkgranted', () => {
+  const view = views[currentName];
+  if (view.resume) view.resume();
+});
+
+if (appPlugin) {
+  listenerHandles.push(
+    listen(appPlugin, 'backButton', () => {
+      const action = backAction({
+        view: currentName,
+        scannerOpen: scannerOpen(),
+        modalOpen: Boolean(document.querySelector('.modal-overlay')),
+      });
+      if (action === 'closeScanner') closeScanner();
+      else if (action === 'closeModal') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      else if (action === 'back') historyBack();
+      else if (appPlugin.minimizeApp) appPlugin.minimizeApp();
+      else appPlugin.exitApp();
+    })
+  );
 }
 
-// ---------- QR code ----------
-
-/** Lê o QR do convite do host e segue o mesmo caminho do endereço digitado. */
-function scanRoomQr() {
-  addressError.textContent = '';
-  openScanner({
-    accept: (text) => {
-      const parsed = parseAddress(text);
-      if (!parsed || !/^https?:\/\//i.test(String(text).trim())) return false;
-      if (!usableInApp(parsed)) {
-        // QR de um host anunciado por nome (ex.: host Node): explica em vez de dizer que não é uma sala.
-        addressInput.value = `${parsed.host}:${parsed.port}`;
-        addressError.textContent = 'No app, use o endereço IP mostrado pelo host (ex.: 192.168.0.10:8080).';
-        return true;
-      }
-      addressInput.value = `${parsed.host}:${parsed.port}`;
-      // Depois de fechar o leitor: confere /api/room antes de entrar.
-      setTimeout(() => probeAndEnter(parsed.base, addressSubmit), 0);
-      return true;
-    },
-    onClose: () => {
-      if (!addressInput.value) qrButton.focus({ preventScroll: true });
-    },
-  });
-}
-
-const qrButton = scannerSupported()
-  ? h('button.block', { type: 'button', id: 'scan-qr', onclick: scanRoomQr }, icon('qr'), 'Ler QR code')
-  : null;
-
-const roomsPanel = h(
-  'section.panel',
-  { id: 'salas' },
-  h(
-    'div.panel-head',
-    null,
-    h('h2', null, icon('radar'), 'Salas por perto'),
-    NATIVE ? h('button.compact.ghost', { type: 'button', onclick: () => restartDiscovery(), 'aria-label': 'Procurar salas de novo' }, icon('refresh'), 'Atualizar') : null
-  ),
-  NATIVE
-    ? [searchStatus, roomsList]
-    : h(
-        'p.muted.small',
-        null,
-        'A busca automática de salas funciona no app Android. No navegador, leia o QR code mostrado pelo host ou digite o endereço abaixo.'
-      ),
-  qrButton ? h('div', { style: { marginTop: '16px' } }, qrButton) : null,
-  h('div', { style: { marginTop: '16px' } }, addressForm)
-);
-
-// ---------- montagem ----------
-
-fill(
-  app,
-  h(
-    'div.central',
-    null,
-    h(
-      'header.central-hero',
-      null,
-      h(
-        'div.hero-top',
-        null,
-        mascot('mascot hero-mascot'),
-        h(
-          'div.hero-text',
-          null,
-          h('h1.wordmark', null, 'Junta', h('span', null, 'Aí')),
-          h('p', null, 'Jogos em grupo no celular, na mesma rede.')
-        )
-      ),
-      h('p.net-chip', null, icon('network'), h('span', null, h('strong', null, 'Rede local'), ' · funciona sem internet')),
-      namePanel
-    ),
-    catalogPanel,
-    roomsPanel
-  ),
-  actionBar
-);
-renderRooms();
-
-// Aviso ao voltar de uma sala (?aviso=closed|kicked|left), vindo da tela do jogador.
-{
-  const AVISOS = {
-    closed: ['A sala foi encerrada pelo host.', 'info'],
-    kicked: ['Você foi removido da sala pelo host.', 'error'],
-    left: ['Você saiu da sala.', 'info'],
-  };
-  const params = new URLSearchParams(location.search);
-  const aviso = AVISOS[params.get('aviso')];
-  if (aviso) {
-    history.replaceState(null, '', location.pathname);
-    const banner = h(
-      'div.notice-banner',
-      { role: 'alert' },
-      h('span', null, aviso[0]),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar aviso', onclick: () => banner.remove() }, icon('close'))
-    );
-    app.prepend(banner);
-    toast(aviso[0], aviso[1], 5000);
-  }
-}
-
-if (server) {
-  startDiscovery();
-  document.addEventListener('visibilitychange', () => {
-    // Ao voltar, recomeça do zero: salas fechadas enquanto o app estava em segundo plano somem.
-    if (document.visibilityState === 'visible') restartDiscovery();
-    else stopDiscovery();
-  });
-  // Android 17+: o app pede a permissão de rede local ao abrir; quando concedida, busca de novo.
-  window.addEventListener('localnetworkgranted', () => restartDiscovery());
-  // "Voltar" na central: minimiza o app (sem isso o botão não faz nada).
-  const appPlugin = getAppPlugin();
-  if (appPlugin) {
-    listenerHandles.push(
-      listen(appPlugin, 'backButton', () => {
-        if (scannerOpen()) {
-          closeScanner();
-          return;
-        }
-        if (appPlugin.minimizeApp) appPlugin.minimizeApp();
-        else appPlugin.exitApp();
-      })
-    );
-  }
-  window.addEventListener('pagehide', () => {
-    stopDiscovery();
-    for (const p of listenerHandles) p.then((hd) => hd.remove());
-  });
-  window.addEventListener('pageshow', (e) => {
-    if (e.persisted) location.reload(); // ouvintes foram removidos no pagehide
-  });
-}
+window.addEventListener('pagehide', () => {
+  // Para a busca e solta os ouvintes do plugin; voltar pelo cache recarrega a página.
+  if (currentName) views[currentName].leave();
+  for (const p of listenerHandles.splice(0)) p.then((hd) => hd.remove());
+});
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) location.reload();
+});

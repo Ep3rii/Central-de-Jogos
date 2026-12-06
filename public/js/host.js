@@ -61,25 +61,47 @@ lobbyView.append(invitePanel, h('div.stack', null, playPanel, playersPanel, cata
 const gameTitle = h('h1');
 const playerCount = h('button.chip', { type: 'button', onclick: () => openPlayersModal(), title: 'Ver e remover jogadores' });
 const playBtnGame = h('button', { type: 'button', onclick: () => togglePlay() });
-const tabPanel = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('panel') }, icon('panel'), 'Painel');
-const tabPlay = h('button.tab', { type: 'button', role: 'tab', onclick: () => setTab('play') }, icon('games'), 'Minha jogada');
+// Abas ligadas às áreas (aria-controls ↔ aria-labelledby). Rótulos em `.btn-label` para a faixa
+// de paisagem baixa poder mostrar só o ícone (o nome acessível vem do aria-label).
+const tabPanel = h(
+  'button.tab',
+  { type: 'button', role: 'tab', id: 'host-tab-panel', 'aria-controls': 'game-slot', 'aria-label': 'Painel', onclick: () => setTab('panel') },
+  icon('panel'),
+  h('span.btn-label', null, 'Painel')
+);
+const tabPlay = h(
+  'button.tab',
+  { type: 'button', role: 'tab', id: 'host-tab-play', 'aria-controls': 'host-play', 'aria-label': 'Minha jogada', onclick: () => setTab('play') },
+  icon('games'),
+  h('span.btn-label', null, 'Minha jogada')
+);
 const tabs = h('div.host-tabs', { role: 'tablist', 'aria-label': 'Painel ou sua jogada', hidden: true }, tabPanel, tabPlay);
-const hostPane = h('div.host-pane', { id: 'game-slot' });
-const playPane = h('div.host-play-pane');
+const hostPane = h('div.host-pane', { id: 'game-slot', role: 'tabpanel', 'aria-labelledby': 'host-tab-panel' });
+const playPane = h('div.host-play-pane', { id: 'host-play', role: 'tabpanel', 'aria-labelledby': 'host-tab-play' });
 const split = h('div.host-split', { dataset: { tab: 'panel' } }, hostPane, playPane);
 const gameView = h(
-  'div',
+  'div.host-game',
   null,
+  // Cabeçalho fixo da visão de jogo: barra do jogo + abas (uma linha só na faixa LS).
   h(
-    'div.gamebar',
+    'div.host-game-head',
     null,
-    gameTitle,
-    playerCount,
-    playBtnGame,
-    h('button', { type: 'button', onclick: openInviteModal }, icon('qr'), 'Convidar'),
-    h('button.danger', { type: 'button', onclick: endGame }, 'Encerrar jogo')
+    h(
+      'div.gamebar',
+      null,
+      gameTitle,
+      playerCount,
+      playBtnGame,
+      h('button', { type: 'button', onclick: openInviteModal, 'aria-label': 'Convidar', title: 'Convidar' }, icon('qr'), h('span.btn-label', null, 'Convidar')),
+      h(
+        'button.danger',
+        { type: 'button', onclick: endGame, 'aria-label': 'Encerrar jogo', title: 'Encerrar jogo' },
+        icon('flag'),
+        h('span.btn-label', null, 'Encerrar jogo')
+      )
+    ),
+    tabs
   ),
-  tabs,
   split
 );
 const slot = createGameSlot(hostPane, (gameId) => ({
@@ -97,10 +119,38 @@ const slot = createGameSlot(hostPane, (gameId) => ({
 
 const hostPlayer = createHostPlayer({ root: playPane, onChange: syncPlay, persist: !NATIVE });
 
+/** Posição de rolagem de cada área (na visão de jogo cada área rola sozinha; esconder zera). */
+const paneScroll = { panel: 0, play: 0 };
+const paneOf = (tab) => (tab === 'play' ? playPane : hostPane);
+
 function setTab(tab) {
+  const prev = split.dataset.tab;
+  if (prev && prev !== tab) paneScroll[prev] = paneOf(prev).scrollTop;
   split.dataset.tab = tab;
   tabPanel.setAttribute('aria-selected', String(tab === 'panel'));
   tabPlay.setAttribute('aria-selected', String(tab === 'play'));
+  tabPanel.tabIndex = tab === 'panel' ? 0 : -1;
+  tabPlay.tabIndex = tab === 'play' ? 0 : -1;
+  if (prev !== tab) paneOf(tab).scrollTop = paneScroll[tab];
+}
+
+// Setas trocam de aba (padrão de abas do WAI-ARIA).
+tabs.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+  e.preventDefault();
+  const next = e.key === 'Home' ? 'panel' : e.key === 'End' ? 'play' : split.dataset.tab === 'panel' ? 'play' : 'panel';
+  setTab(next);
+  (next === 'panel' ? tabPanel : tabPlay).focus();
+});
+
+/**
+ * Única troca de conteúdo de #app: liga `in-game` no <body> só para a visão de jogo (página com a
+ * altura da tela e as áreas rolando sozinhas) e desliga para lobby, sala encerrada, chave, erro e
+ * "Criando a sala…" (rolagem normal da página).
+ */
+function showContent(node, { game = false } = {}) {
+  document.body.classList.toggle('in-game', game);
+  fill(app, node);
 }
 
 function syncPlay(playing) {
@@ -108,8 +158,9 @@ function syncPlay(playing) {
   tabs.hidden = !playing;
   if (!playing) setTab('panel');
   fill(playBtnLobby, icon(playing ? 'check' : 'games'), playing ? 'Jogando — sair do jogo' : 'Jogar também');
-  fill(playBtnGame, icon(playing ? 'check' : 'games'), playing ? 'Jogando' : 'Jogar também');
+  fill(playBtnGame, icon(playing ? 'check' : 'games'), h('span.btn-label', null, playing ? 'Jogando' : 'Jogar também'));
   playBtnGame.title = playing ? 'Você está jogando neste aparelho. Toque para parar.' : 'Jogar também neste aparelho';
+  playBtnGame.setAttribute('aria-label', playing ? 'Jogando — parar de jogar' : 'Jogar também');
   playBtnLobby.classList.toggle('primary', !playing);
 }
 
@@ -455,7 +506,7 @@ function onMessage(msg) {
       if (gameActive !== msg.game.id) {
         gameActive = msg.game.id;
         gameTitle.textContent = msg.game.name;
-        fill(app, gameView);
+        showContent(gameView, { game: true });
       }
       slot.set(msg.game);
     } else {
@@ -463,7 +514,7 @@ function onMessage(msg) {
         gameActive = null;
         slot.set(null);
         renderCatalog();
-        fill(app, lobbyView);
+        showContent(lobbyView);
       }
       if (autoSetupPending) {
         autoSetupPending = false;
@@ -480,8 +531,7 @@ function onMessage(msg) {
     // Servidor encerrou a sala (ex.: host Node.js parado).
     slot.set(null);
     gameActive = null;
-    fill(
-      app,
+    showContent(
       h(
         'div.hero',
         null,
@@ -498,7 +548,7 @@ function onMessage(msg) {
 
 function showKeyForm(error) {
   const input = h('input', { autocomplete: 'off', autocapitalize: 'characters', placeholder: 'Chave exibida no console do host', 'aria-label': 'Chave de host' });
-  fill(app, 
+  showContent(
     h(
       'div.hero',
       null,
@@ -528,7 +578,7 @@ async function boot() {
   try {
     info = await getInfo(key);
   } catch {
-    fill(app, h('p.empty', null, 'Não foi possível falar com o servidor. Tentando de novo…'));
+    showContent(h('p.empty', null, 'Não foi possível falar com o servidor. Tentando de novo…'));
     setTimeout(boot, 2500);
     return;
   }
@@ -626,7 +676,7 @@ function setupNativeChrome() {
 }
 
 async function bootNative() {
-  fill(app, h('p.empty', null, 'Criando a sala…'));
+  showContent(h('p.empty', null, 'Criando a sala…'));
   try {
     nativeHost = await startNativeHost({
       roomName: wantedRoomName || defaultRoomName(),
@@ -649,8 +699,7 @@ async function bootNative() {
       sub.title = nativeHost.api.hub.roomName;
     }
   } catch (err) {
-    fill(
-      app,
+    showContent(
       h(
         'div.hero',
         null,

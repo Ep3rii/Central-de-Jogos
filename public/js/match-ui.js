@@ -126,6 +126,11 @@ export function outcomeText(table, mySeat, texts = {}) {
   }
 }
 
+/** A área de foco mostra ao menos um cartão de mesa (com tabuleiro)? Define a classe `has-board`. */
+export function hasBoard(focusEl) {
+  return Boolean(focusEl && focusEl.querySelector('.match-table'));
+}
+
 /** Texto de "de quem é a vez". */
 export function turnText(table, mySeat) {
   if (!table.board) return 'A partida vai começar…';
@@ -935,6 +940,9 @@ ${parts.join(' · ')}`;
     if (isHost) renderHost(labels);
     else renderPlayer(labels);
     dropUnusedCards();
+    // Classe para o layout com o tabuleiro ao lado das informações (o CSS dos jogos não depende
+    // de :has(), que WebViews antigas ignoram).
+    wrap.classList.toggle('has-board', hasBoard(focusEl));
     renderQueue();
     renderScore();
     recheckConfirm();

@@ -108,6 +108,26 @@ A central carrega `style.css` do jogo ao montar e o remove ao desmontar.
 O cliente pode usar `h`, `fill`, `modal`… de `/js/ui.js` e os ícones da marca de `/js/icons.js`
 (`icon(nome)`); as cores da marca estão nas variáveis CSS `--navy`, `--orange`, `--sun`, `--cream`.
 
+### Layout em paisagem e no "Jogar também" (feature 005)
+
+Contrato completo: [`specs/005-navegacao-etapas/contracts/layout.md`](../../005-navegacao-etapas/contracts/layout.md).
+Um jogo novo deve:
+
+- ter no `style.css` um bloco `@media (orientation: landscape) and (max-height: 500px)` (paisagem
+  baixa, ex.: celular deitado) em que a ação principal e o tabuleiro/cartela aparecem **juntos e
+  inteiros**, sem rolar, com alvos de toque ≥ 44 px;
+- não depender de `:has()` para o layout essencial (WebViews antigas o ignoram): use classes postas
+  pelo `client.js` (ex.: `has-board` do `match-ui.js`);
+- calcular alturas com os tokens `--topbar-h` (barra do jogador) e `--bottombar-h` (barra fixa de
+  baixo), nunca com valores fixos como `69px`; no painel do host em jogo, a altura de cima é
+  `var(--ingame-chrome-h, 90px)`;
+- funcionar dentro da área rolável do host (`.host-pane` e, no "Jogar também", `.host-play-pane`):
+  barras aderentes usam `top: 0` relativo à área, e sobreposições de tela inteira (celebração,
+  confete) vão para `document.body`, fora da área isolada.
+
+O E2E de layout (`node tests/e2e/layout.mjs`) confere essas garantias para o Bingo e o Jogo da
+Velha; acrescente lá as checagens do jogo novo.
+
 ### Seletores (`/js/picker.js`)
 
 Não use o `<select>` puro na interface do jogo: no Android ele abre um diálogo branco do sistema,

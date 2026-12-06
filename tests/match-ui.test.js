@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 // picker.js lê descritores de HTMLSelectElement ao carregar; no Node basta um esqueleto.
 globalThis.HTMLSelectElement ??= class HTMLSelectElement {};
-const { createTableLabeler, pendingRematchTable } = await import('../public/js/match-ui.js');
+const { createTableLabeler, pendingRematchTable, hasBoard } = await import('../public/js/match-ui.js');
 
 const t = (id, kind = 'pvp') => ({ id, kind });
 
@@ -65,4 +65,12 @@ test('revanche pendente: ignora a própria mesa, demonstração, partida abortad
   assert.equal(pendingRematchTable({ mode: 'tables', tables: [demo], me: { table: null } }, 'ana'), null);
   const nobody = finished('t1', ['ana', 'bia'], []);
   assert.equal(pendingRematchTable({ mode: 'tables', tables: [nobody], me: { table: null } }, 'ana'), null);
+});
+
+test('has-board: só quando a área de foco tem um cartão de mesa (layout sem :has())', () => {
+  const focus = (n) => ({ querySelector: (sel) => (sel === '.match-table' && n > 0 ? {} : null) });
+  assert.equal(hasBoard(focus(0)), false);
+  assert.equal(hasBoard(focus(1)), true);
+  assert.equal(hasBoard(focus(3)), true);
+  assert.equal(hasBoard(null), false);
 });

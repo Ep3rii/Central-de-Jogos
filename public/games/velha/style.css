@@ -130,29 +130,31 @@
   }
 }
 
-/* Telas largas, jogador: tabuleiro de um lado, lista de mesas/fila/placar do outro. */
-@media (min-width: 840px) {
-  .match-ui.is-player:not(.is-embedded):has(> .match-focus .velha-board) {
+/* Telas largas, jogador: tabuleiro de um lado, lista de mesas/fila/placar do outro. Layout pela
+   classe `has-board` (posta por /js/match-ui.js), sem :has(). Fora da faixa LS, que tem regras
+   próprias abaixo (as duas listas de mídia equivalem a "largo e não LS", em sintaxe antiga). */
+@media (min-width: 840px) and (min-height: 501px), (min-width: 840px) and (orientation: portrait) {
+  .match-ui.is-player.has-board:not(.is-embedded) {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
     align-items: start;
   }
 
-  .match-ui.is-player:not(.is-embedded):has(> .match-focus .velha-board) > :not(.match-focus, .match-tables, .match-side) {
+  .match-ui.is-player.has-board:not(.is-embedded) > :not(.match-focus, .match-tables, .match-side) {
     grid-column: 1 / -1;
   }
 
-  .match-ui.is-player:not(.is-embedded):has(> .match-focus .velha-board) > .match-focus {
+  .match-ui.is-player.has-board:not(.is-embedded) > .match-focus {
     grid-column: 1;
     grid-row: span 2;
   }
 
-  .match-ui.is-player:not(.is-embedded):has(> .match-focus .velha-board) > .match-tables,
-  .match-ui.is-player:not(.is-embedded):has(> .match-focus .velha-board) > .match-side {
+  .match-ui.is-player.has-board:not(.is-embedded) > .match-tables,
+  .match-ui.is-player.has-board:not(.is-embedded) > .match-side {
     grid-column: 2;
   }
 
   /* Com a coluna lateral, placar e fila ficam um embaixo do outro. */
-  .match-ui.is-player:not(.is-embedded):has(> .match-focus .velha-board) > .match-side {
+  .match-ui.is-player.has-board:not(.is-embedded) > .match-side {
     grid-template-columns: 1fr;
   }
 
@@ -162,28 +164,187 @@
 }
 
 /* Host em tela larga (computador, tablet em paisagem): mesas à esquerda, controles e placar à direita. */
-@media (min-width: 1000px) {
-  .match-ui.is-host:has(.velha-board) {
+@media (min-width: 1000px) and (min-height: 501px), (min-width: 1000px) and (orientation: portrait) {
+  .match-ui.is-host.has-board {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
     align-items: start;
   }
 
-  .match-ui.is-host:has(.velha-board) > .match-status,
-  .match-ui.is-host:has(.velha-board) > .match-notice {
+  .match-ui.is-host.has-board > .match-status,
+  .match-ui.is-host.has-board > .match-notice {
     grid-column: 1 / -1;
   }
 
-  .match-ui.is-host:has(.velha-board) > .match-controls,
-  .match-ui.is-host:has(.velha-board) > .match-side {
+  .match-ui.is-host.has-board > .match-controls,
+  .match-ui.is-host.has-board > .match-side {
     grid-column: 2;
   }
 
-  .match-ui.is-host:has(.velha-board) > .match-focus {
+  .match-ui.is-host.has-board > .match-focus {
     grid-column: 1;
     grid-row: 2 / span 3;
   }
 
-  .match-ui.is-host:has(.velha-board) > .match-side {
+  .match-ui.is-host.has-board > .match-side {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- faixa de paisagem baixa (LS): celular deitado, até 500 px de altura ----------
+   Contrato: specs/005-navegacao-etapas/contracts/layout.md. Jogador, "Minha jogada" do host
+   (.is-embedded, incluída) e host: tabuleiro ao lado das informações, dimensionado pela altura,
+   tabuleiro inteiro e status visíveis juntos. --topbar-h vem de app.css (53 px nesta faixa). */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Altura ocupada fora do cartão da mesa: topo + respiro de main (16 + 16 px). */
+  .match-ui {
+    --velha-chrome: calc(var(--topbar-h) + 32px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  }
+
+  /* Dentro da visão de jogo do host: topo + linha da barra do jogo e abas (<= 90 px) + respiro. */
+  .match-ui.is-host,
+  .match-ui.is-embedded {
+    --velha-chrome: calc(var(--ingame-chrome-h, 90px) + 16px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  }
+
+  /* Jogador: mesa (tabuleiro) à esquerda; status, aviso, convite, mesas, fila e placar à direita. */
+  .match-ui.is-player.has-board {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    grid-template-rows: repeat(5, auto) 1fr;
+    align-items: start;
+    column-gap: 14px;
+  }
+
+  .match-ui.is-player.has-board > * {
+    grid-column: 2;
+  }
+
+  .match-ui.is-player.has-board > .match-focus {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  /* Host: mesas à esquerda (uma por linha), controles e placar à direita. */
+  .match-ui.is-host.has-board {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    align-items: start;
+    column-gap: 14px;
+  }
+
+  .match-ui.is-host.has-board > .match-status,
+  .match-ui.is-host.has-board > .match-notice {
+    grid-column: 1 / -1;
+  }
+
+  .match-ui.is-host.has-board > .match-controls,
+  .match-ui.is-host.has-board > .match-side {
+    grid-column: 2;
+  }
+
+  .match-ui.is-host.has-board > .match-focus {
+    grid-column: 1;
+    grid-row: 2 / span 3;
+  }
+
+  .match-ui.has-board > .match-side {
+    grid-template-columns: 1fr;
+  }
+
+  .match-ui.is-host.has-board > .match-focus.match-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Cartão da mesa: tabuleiro à esquerda; título, jogadores, vez e ações à direita. */
+  .match-ui.has-board .match-table {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'board head'
+      'board seats'
+      'board turn'
+      'board actions';
+    align-items: start;
+    column-gap: 14px;
+  }
+
+  .match-ui.has-board .match-table > .match-board {
+    grid-area: board;
+  }
+
+  .match-ui.has-board .match-table > .match-table-head {
+    grid-area: head;
+  }
+
+  .match-ui.has-board .match-table > .match-seats {
+    grid-area: seats;
+  }
+
+  .match-ui.has-board .match-table > .match-turn {
+    grid-area: turn;
+  }
+
+  .match-ui.has-board .match-table > .match-table-actions {
+    grid-area: actions;
+  }
+
+  /* Tabuleiro pela altura: altura disponível - 30 px (respiro e borda do cartão); casas >= 44 px
+     com o piso de 188 px. */
+  .match-ui.has-board .velha-board {
+    width: clamp(188px, calc(100vh - var(--velha-chrome) - 30px), 360px);
+    margin: 0;
+  }
+
+  @supports (height: 100dvh) {
+    .match-ui.has-board .velha-board {
+      width: clamp(188px, calc(100dvh - var(--velha-chrome) - 30px), 360px);
+    }
+  }
+
+  .match-ui.has-board .velha-cell {
+    font-size: clamp(26px, 9vh, 48px);
+  }
+
+  /* Paisagem estreita (ex.: 640 px): a coluna da direita encolhe e o tabuleiro respeita também a
+     largura do cartão, para sobrar ~150 px aos jogadores, à vez e a "Desistir". */
+  .match-ui.has-board .match-table {
+    container-type: inline-size;
+  }
+
+  .match-ui.has-board .match-table-actions button {
+    min-width: 0;
+    flex-basis: auto;
+  }
+
+  @supports (width: 1cqi) {
+    .match-ui.has-board .velha-board {
+      width: clamp(168px, min(100vh - var(--velha-chrome) - 30px, 100cqi - 164px), 360px);
+    }
+  }
+
+  @supports (width: 1cqi) and (height: 100dvh) {
+    .match-ui.has-board .velha-board {
+      width: clamp(168px, min(100dvh - var(--velha-chrome) - 30px, 100cqi - 164px), 360px);
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  .match-ui.is-player.has-board {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 180px);
+  }
+
+  .match-ui.is-host.has-board {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 230px);
+  }
+}
+
+/* Paisagem baixa bem estreita (ex.: 568x320): a coluna dos jogadores fica com ~140 px; sem o avatar
+   (a peça X/O continua identificando cada um), o nome tem largura legível antes das reticências. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 600px) {
+  .match-ui.has-board .match-table .match-seat .avatar {
+    display: none;
+  }
+
+  .match-ui.has-board .match-table .match-seat {
+    padding-left: 6px;
   }
 }

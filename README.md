@@ -5,8 +5,8 @@
 [![CI](https://github.com/Ep3rii/JuntaAi/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/JuntaAi/actions/workflows/ci.yml)
 
 Jogos em grupo **pelo celular, na rede local, sem internet**. É um **app Android**: na central você
-escolhe o jogo e toca em **Criar sala** — o próprio celular vira o host. Os outros entram pelo app
-(a sala aparece sozinha na lista) ou pelo navegador, lendo o QR code.
+toca em **Criar sala**, escolhe o jogo e confirma — o próprio celular vira o host. Os outros tocam em
+**Entrar na sala** no app (a sala aparece sozinha na lista) ou entram pelo navegador, lendo o QR code.
 
 Jogos disponíveis: **Bingo** (75 bolas) e **Jogo da Velha** (em duplas, com mesas simultâneas e
 jogo contra o computador).
@@ -39,13 +39,22 @@ Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-jun
    nome salvo também é pedido de novo.
 2. Abra o app e, no Android 17+, permita **Dispositivos próximos / rede local** — sem isso as salas
    não são encontradas.
-3. **Host**: informe seu nome → escolha o jogo e toque em **Criar sala** (rodapé da central). O painel mostra o QR code e o
-   endereço. A sala continua aberta mesmo com o app em segundo plano (notificação "Sala aberta",
-   com o botão **Fechar sala**). **Fechar sala** no painel ou na notificação encerra tudo.
-4. **Jogador com o app**: abra a central → **Entrar numa sala** (ou role até **Salas por perto**) → toque na sala. Se ela não
-   aparecer, toque em **Ler QR code** e aponte para o QR do host, ou digite o endereço mostrado
-   pelo host (ex.: `192.168.0.10:8080`).
-5. **Jogador sem o app**: leia o QR code do painel com a câmera e jogue pelo navegador.
+3. **Início**: digite seu nome e toque em **Concluir** (depois, o lápis ao lado de "Olá, <nome>"
+   troca o nome). Daqui saem os dois caminhos: **Criar sala** e **Entrar na sala**.
+4. **Host** — **Criar sala**: o **nome da sala** vem sugerido ("Sala de <nome>", sem repetir o de
+   outra sala por perto) e pode ser editado; escolha o jogo e toque em **Criar sala de <jogo>** (botão
+   fixo embaixo). O painel mostra o QR code e o endereço. A sala continua aberta mesmo com o app em
+   segundo plano (notificação "Sala aberta", com o botão **Fechar sala**). **Fechar sala** no painel
+   ou na notificação encerra tudo.
+5. **Jogador com o app** — **Entrar na sala**: as salas da rede aparecem em **Salas por perto** (a
+   busca só roda nesta tela e recomeça a cada vez que ela abre); toque na sala e você entra com o
+   nome do início. Se ela não aparecer, toque em **Ler QR code** e aponte para o QR do host, ou
+   digite o endereço mostrado pelo host (ex.: `192.168.0.10:8080`).
+6. **Jogador sem o app**: leia o QR code do painel com a câmera e jogue pelo navegador.
+
+O botão **voltar** do Android leva de Criar sala / Entrar na sala de volta ao início; no início, ele
+minimiza o app (a sala do host continua aberta). Voltar do painel do host não reabre a tela Criar
+sala. O app funciona em pé e deitado; ao girar, nada do que foi digitado ou escolhido se perde.
 
 Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectarem a ele.
 
@@ -115,7 +124,9 @@ npm start            # ou: node server/index.js [--port 8080] [--ip 192.168.0.10
 ```
 
 Abra `http://localhost:8080/host` no computador; os jogadores usam o QR code ou o app (endereço
-digitado). Permita o Node.js em **redes privadas** se o firewall perguntar.
+digitado). Permita o Node.js em **redes privadas** se o firewall perguntar. A central também abre em
+`http://localhost:8080/central`; ali **Criar sala** não pede nome da sala (o nome da sala só existe
+no app) e **Entrar na sala** mostra o QR, o endereço e o botão **Entrar nesta sala**.
 
 ## Adicionar um novo jogo
 
@@ -141,6 +152,12 @@ A constituição está em [`.specify/memory/constitution.md`](.specify/memory/co
 
 ```bash
 npm test     # núcleo, API e servidor (node --test)
+
+# E2E de layout (fora do npm test): central, host, jogador e jogos em 8 tamanhos de tela,
+# incluindo celular deitado; capturas em tests/e2e/out/ (ignorada pelo git)
+npm i --no-save playwright-core        # uma vez; não grava no package.json
+npx playwright-core install chromium   # se faltar o navegador
+node tests/e2e/layout.mjs              # [--only central,app,host] [--vp 360x740,740x360]
 ```
 
 A CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda os testes e gera o APK de debug
@@ -161,7 +178,8 @@ android/           projeto Android + LocalServerPlugin.java (HTTP/SSE/NSD)
 server/            host Node.js (adaptador do núcleo)
 tests/             testes automatizados
 specs/             especificações (Spec Kit): 001 central + Bingo, 002 app Android,
-                   003 jogos clássicos (Jogo da Velha), 004 identidade visual
+                   003 jogos clássicos (Jogo da Velha), 004 identidade visual,
+                   005 navegação em etapas e layout
 ```
 
 ## Pendências e bugs

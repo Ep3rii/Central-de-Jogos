@@ -220,6 +220,13 @@
   overflow: auto;
 }
 
+/* No painel do host a área inteira já rola: o registro não tem rolagem própria (nada de rolagem
+   dentro de rolagem). */
+.host-pane .log {
+  max-height: none;
+  overflow: visible;
+}
+
 .log time {
   font-variant-numeric: tabular-nums;
   opacity: 0.7;
@@ -370,8 +377,14 @@
 @media (min-height: 600px) {
   .status-bar {
     position: sticky;
-    top: calc(69px + env(safe-area-inset-top));
+    top: calc(var(--topbar-h) + env(safe-area-inset-top));
     z-index: 5;
+  }
+
+  /* Embutido na "Minha jogada" do host: adere ao topo da própria área (que é quem rola), nunca
+     à altura do topo da página. */
+  .host-play-pane .status-bar {
+    top: 0;
   }
 }
 
@@ -381,9 +394,15 @@
   }
 }
 
-/* Avisos acima do botão BINGO fixo. */
-body:has(.claim-bar) .toasts {
-  bottom: calc(100px + env(safe-area-inset-bottom));
+/* Avisos acima do botão BINGO fixo (16 px + 84 px = 100 px do rodapé). Melhoria visual só: sem
+   :has() os avisos ficam no rodapé padrão. */
+body:has(.claim-bar) {
+  --bottombar-h: 84px;
+}
+
+/* Embutido no painel do host o botão não é fixo (fica dentro da área): avisos no lugar padrão. */
+body:has(.host-play-pane .claim-bar) {
+  --bottombar-h: 0px;
 }
 
 .status-text {
@@ -521,3 +540,200 @@ body:has(.claim-bar) .toasts {
 }
 
 
+/* ---------- faixa de paisagem baixa (LS): celular deitado, até 500 px de altura ----------
+   Contrato: specs/005-navegacao-etapas/contracts/layout.md. Layout essencial só com classes
+   (sem :has()). --topbar-h vem de app.css (53 px nesta faixa). */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Host: bola ao lado de "Sortear número", limitada pela altura; painel e tabuleiro lado a lado. */
+  .bingo-host {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .draw-panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: center;
+  }
+
+  .draw-panel > * {
+    grid-column: 2;
+  }
+
+  .draw-panel > .ball-stage {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    min-height: 0;
+  }
+
+  .draw-panel > .field,
+  .draw-panel > .row {
+    grid-column: 1 / -1;
+  }
+
+  .draw-panel .ball.xl {
+    --size: clamp(72px, calc(100vh - var(--topbar-h) - 160px), 150px);
+  }
+
+  @supports (height: 100dvh) {
+    .draw-panel .ball.xl {
+      --size: clamp(72px, calc(100dvh - var(--topbar-h) - 160px), 150px);
+    }
+  }
+
+  .draw-panel .recent {
+    justify-content: flex-start;
+    margin: 0 0 4px;
+  }
+
+  .draw-panel .counter {
+    text-align: left;
+    margin: 4px 0 8px;
+  }
+
+  /* Jogador (e "Minha jogada" do host): cartela à esquerda, dimensionada pela altura; bola e
+     BINGO! à direita. Células >= 44 px com topo de 53 px (360 px de altura). */
+  .bingo-player,
+  .host-play-pane .bingo-player {
+    /* Altura ocupada fora da cartela: topo da página + respiro de main (16 + 16 px). */
+    --bingo-chrome: calc(var(--topbar-h) + 32px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 16px;
+    align-items: start;
+    padding-bottom: 0;
+  }
+
+  /* Embutido: topo + linha da barra do jogo e abas (<= 90 px, definido em app.css) + respiro. */
+  .host-play-pane .bingo-player {
+    --bingo-chrome: calc(var(--ingame-chrome-h, 90px) + 16px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  }
+
+  .bingo-player > .cards {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 0;
+  }
+
+  .bingo-player > .status-bar {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .bingo-player > .claim-bar {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .bingo-player > .winner-banner {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 12px;
+  }
+
+  .bingo-player > .all-drawn {
+    grid-column: 2;
+    grid-row: 4;
+    margin-top: 12px;
+  }
+
+  .status-bar .ball.lg {
+    --size: 64px;
+  }
+
+  /* O BINGO! fica na coluna da direita, sem barra fixa sobre a cartela. */
+  .claim-bar {
+    position: static;
+    padding: 12px 0 0;
+    background: none;
+    z-index: auto;
+  }
+
+  .bingo-btn {
+    width: 100%;
+    min-height: 56px;
+    font-size: 1.5rem;
+  }
+
+  /* Sem botão fixo no rodapé: avisos no lugar padrão (mesma especificidade, vem depois). */
+  body:has(.claim-bar) {
+    --bottombar-h: 0px;
+  }
+
+  /* Cartela pela altura: largura = altura disponível - 28 px (cabeçalho 23 px + respiros), com
+     piso de 240 px para as células nunca ficarem abaixo de 44 px. */
+  .bingo-player .card-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bingo-player .card-title {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .bingo-player .card {
+    width: max(240px, calc(100vh - var(--bingo-chrome) - 28px));
+    max-width: none;
+    margin: 0;
+    padding: 4px;
+    gap: 3px;
+    border-radius: 14px;
+  }
+
+  @supports (height: 100dvh) {
+    .bingo-player .card {
+      width: max(240px, calc(100dvh - var(--bingo-chrome) - 28px));
+    }
+  }
+
+  .bingo-player .card .head {
+    font-size: 1rem;
+    line-height: 1.2;
+    padding: 2px 0;
+    border-radius: 8px;
+  }
+
+  .bingo-player .card .cell {
+    font-size: 1.2rem;
+    border-radius: 10px;
+  }
+
+  /* "Faltam N" ao lado da cartela (embaixo dela custaria altura). */
+  .bingo-player .card-missing {
+    width: 5.5em;
+    min-height: 0;
+    margin: 0;
+    text-align: left;
+  }
+}
+
+/* Paisagem bem baixa (< 340 px de altura, ex.: 568x320): o piso de 240 px da cartela vence a conta
+   pela altura; o jogador avulso recupera o respiro de cima de main para a última linha caber. */
+@media (orientation: landscape) and (max-height: 339px) {
+  .bingo-player {
+    margin-top: -8px;
+  }
+
+  .host-play-pane .bingo-player {
+    margin-top: 0;
+  }
+
+  .bingo-player .card-wrap {
+    gap: 2px;
+  }
+
+  .bingo-player .card-title {
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+}

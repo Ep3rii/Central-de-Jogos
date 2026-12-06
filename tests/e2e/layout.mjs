@@ -1,0 +1,1462 @@
+#!/usr/bin/env node
+// E2E de layout da feature 005 (navegação em etapas e layout).
+// Contrato: specs/005-navegacao-etapas/contracts/layout.md · roteiro: quickstart.md › Automático.
+//
+// Fora do `npm test` de propósito (o nome nunca termina em `.test.mjs`). Uso:
+//
+//   npm i --no-save playwright-core        (uma vez; não grava no package.json)
+//   node tests/e2e/layout.mjs [--base http://localhost:8080] [--only central,app,catalog,history,rotation,host,player]
+//                             [--vp 320x640,740x360] [--timeout 900]
+//
+// Sem `--base`, sobe `node server/index.js --port <porta livre>` com tempo limite (o processo filho
+// também termina sozinho se este script morrer). Capturas e `results.json` vão para tests/e2e/out/
+// (ignorada pelo git). Saída: 0 = tudo OK, 1 = alguma garantia falhou, 2 = erro de infraestrutura.
+//
+// Alternativa ao `npm i`: `PLAYWRIGHT_CORE=<pasta do pacote playwright-core>` (ex.: cache do npx).
+
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..', '..');
+const OUT = join(HERE, 'out');
+
+// ---------- argumentos ----------
+
+function arg(name, fallback) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 1 && process.argv[i + 1] !== undefined ? process.argv[i + 1] : fallback;
+}
+
+/** Viewports do contrato (retrato, tablet, desktop e a faixa de paisagem baixa). */
+export const VIEWPORTS = [
+  { width: 320, height: 640 },
+  { width: 360, height: 740 },
+  { width: 412, height: 915 },
+  { width: 800, height: 1280 },
+  { width: 1280, height: 800 },
+  { width: 568, height: 320 },
+  { width: 640, height: 360 },
+  { width: 740, height: 360 },
+  { width: 915, height: 412 },
+];
+
+/** URLs visitadas no host Node (mesmas rotas do servidor nativo). */
+export const PAGES = {
+  central: '/central',
+  host: '/host',
+  player: '/',
+};
+
+const SUITES = ['central', 'app', 'catalog', 'history', 'rotation', 'host', 'player'];
+const only = new Set(String(arg('only', SUITES.join(','))).split(',').map((s) => s.trim()).filter(Boolean));
+const viewports = arg('vp')
+  ? String(arg('vp'))
+      .split(',')
+      .map((s) => s.trim().split('x').map(Number))
+      .filter(([w, h]) => w > 0 && h > 0)
+      .map(([width, height]) => ({ width, height }))
+  : VIEWPORTS;
+const GLOBAL_TIMEOUT_MS = Number(arg('timeout', 900)) * 1000;
+
+/** Faixa de paisagem baixa (LS): `(orientation: landscape) and (max-height: 500px)`. */
+export const isLS = (vp) => vp.width > vp.height && vp.height <= 500;
+const vpName = (vp) => `${vp.width}x${vp.height}`;
+
+// ---------- app simulado ----------
+
+/** Nome de sala com exatamente 40 caracteres (limite do nome da sala). */
+export const LONG_ROOM = 'Sala de Wolfgang Amadeus Mozart Albuquer';
+if (Array.from(LONG_ROOM).length !== 40) throw new Error('LONG_ROOM precisa ter 40 caracteres');
+
+/** Salas fictícias anunciadas pelo `LocalServer` falso (serviceFound) e respondidas por page.route. */
+export const FAKE_ROOMS = [
+  { name: LONG_ROOM, host: '10.0.0.21', port: 8080, room: { roomName: LONG_ROOM, players: 3, game: null } },
+  {
+    name: 'Sala da Bia',
+    host: '10.0.0.22',
+    port: 8081,
+    room: { roomName: 'Sala da Bia', players: 5, game: { id: 'bingo', name: 'Bingo', icon: '🎱' } },
+  },
+  // Não responde: cartão em "Sem resposta".
+  { name: 'Sala do Caio', host: '10.0.0.23', port: 8080, room: null },
+];
+
+/**
+ * Roda na página antes de qualquer script (page.addInitScript): `window.Capacitor` com
+ * `isNativePlatform() === true`, plugin `LocalServer` falso (contrato native-bridge) que anuncia as
+ * salas em `startDiscovery()` e plugin `App` falso. `window.__juntaaiSim` expõe `emit()` e o registro
+ * de chamadas para os fluxos.
+ */
+function installSimulatedApp(cfg) {
+  const listeners = new Map();
+  const calls = [];
+  const emit = (plugin, event, data) => {
+    for (const cb of (listeners.get(`${plugin}:${event}`) || []).slice()) {
+      try {
+        cb(data);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+  const plugin = (name, methods) => {
+    const p = {
+      async addListener(event, cb) {
+        const key = `${name}:${event}`;
+        if (!listeners.has(key)) listeners.set(key, []);
+        listeners.get(key).push(cb);
+        return {
+          async remove() {
+            const arr = listeners.get(key) || [];
+            const i = arr.indexOf(cb);
+            if (i >= 0) arr.splice(i, 1);
+          },
+        };
+      },
+      async removeAllListeners() {
+        for (const key of Array.from(listeners.keys())) if (key.startsWith(`${name}:`)) listeners.delete(key);
+      },
+    };
+    for (const [m, fn] of Object.entries(methods)) {
+      p[m] = async (...args) => {
+        calls.push({ plugin: name, method: m, args });
+        return fn(...args);
+      };
+    }
+    return p;
+  };
+  let discoveryTimer = null;
+  const LocalServer = plugin('LocalServer', {
+    startDiscovery() {
+      clearTimeout(discoveryTimer);
+      discoveryTimer = setTimeout(() => {
+        for (const r of cfg.rooms) emit('LocalServer', 'serviceFound', { name: r.name, host: r.host, port: r.port });
+      }, cfg.discoveryDelayMs);
+    },
+    stopDiscovery() {
+      clearTimeout(discoveryTimer);
+    },
+    start(opts) {
+      return { port: (opts && opts.port) || 8080, addresses: ['10.0.0.2'], needsLocalNetwork: false };
+    },
+    stop() {},
+    getAddresses() {
+      return { addresses: ['10.0.0.2'] };
+    },
+    respond() {},
+    openStream() {},
+    streamWrite() {},
+    streamClose() {},
+  });
+  const App = plugin('App', { minimizeApp() {}, exitApp() {} });
+  const Plugins = { LocalServer, App };
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    getPlatform: () => 'android',
+    Plugins,
+    registerPlugin: (name) => Plugins[name] || (Plugins[name] = plugin(name, {})),
+  };
+  window.__juntaaiSim = { emit, calls, rooms: cfg.rooms };
+}
+
+/** Atende `GET http://<sala fictícia>/api/room` (consulta feita pela central no app). */
+async function routeFakeRooms(context, rooms = FAKE_ROOMS) {
+  await context.route(/^http:\/\/10\.0\.0\.\d+(:\d+)?\/api\/room/, (route) => {
+    const url = new URL(route.request().url());
+    const r = rooms.find((x) => x.host === url.hostname && String(x.port) === (url.port || '80'));
+    if (!r || !r.room) return route.abort('connectionrefused');
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ ok: true, app: 'juntaai', version: '3.1.0', ...r.room }),
+    });
+  });
+}
+
+// ---------- resultados ----------
+
+const results = [];
+const pageErrors = [];
+
+function record(name, pass, detail = '') {
+  results.push({ name, pass: Boolean(pass), detail });
+  console.log(`${pass ? 'OK  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+// ---------- helpers de asserção (contracts/layout.md › Faixa de paisagem baixa) ----------
+
+/** 1. Sem estouro horizontal: `scrollWidth <= clientWidth`; lista até 3 culpados. */
+export async function checkNoHorizontalOverflow(page) {
+  return page.evaluate(() => {
+    const el = document.documentElement;
+    const cw = el.clientWidth;
+    const sw = Math.max(el.scrollWidth, document.body ? document.body.scrollWidth : 0);
+    const culprits = [];
+    if (sw > cw) {
+      for (const n of document.body.querySelectorAll('*')) {
+        const r = n.getBoundingClientRect();
+        if (r.width && r.right > cw + 1) {
+          culprits.push(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${n.classList.length ? `.${Array.from(n.classList).join('.')}` : ''} (right ${Math.round(r.right)})`);
+          if (culprits.length >= 3) break;
+        }
+      }
+    }
+    return { pass: sw <= cw, detail: `scrollWidth ${sw} / clientWidth ${cw}${culprits.length ? `; ${culprits.join(', ')}` : ''}` };
+  });
+}
+
+/**
+ * 2. Barras fixas/aderentes visíveis somam ≤ `max` da altura. Conta elementos `position: fixed` ou
+ * `sticky` visíveis que não estão dentro de outro fixo/aderente e não são sobreposições de tela
+ * (altura > 60% da janela: diálogos, véus).
+ */
+export async function checkFixedBars(page, max = 0.25) {
+  return page.evaluate((maxRatio) => {
+    const vh = window.innerHeight;
+    const bars = [];
+    const isPinned = (n) => {
+      const p = getComputedStyle(n).position;
+      return p === 'fixed' || p === 'sticky';
+    };
+    for (const n of document.body.querySelectorAll('*')) {
+      if (!isPinned(n)) continue;
+      let anc = n.parentElement;
+      let nested = false;
+      while (anc && anc !== document.body) {
+        if (isPinned(anc)) {
+          nested = true;
+          break;
+        }
+        anc = anc.parentElement;
+      }
+      if (nested) continue;
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+      const r = n.getBoundingClientRect();
+      const h = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+      if (!h || !r.width) continue;
+      if (h > vh * 0.6) continue;
+      bars.push({ el: `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${n.classList.length ? `.${Array.from(n.classList).join('.')}` : ''}`, h: Math.round(h) });
+    }
+    const total = bars.reduce((s, b) => s + b.h, 0);
+    return {
+      pass: total <= vh * maxRatio,
+      detail: `${total}px de ${vh}px (${Math.round((total / vh) * 100)}%, máx ${Math.round(maxRatio * 100)}%)${bars.length ? `: ${bars.map((b) => `${b.el}=${b.h}`).join(', ')}` : ''}`,
+    };
+  }, max);
+}
+
+/** Avalia se um elemento está inteiro na janela, sem rolar, e não coberto por outro no centro. */
+function fullyVisibleInPage(el) {
+  const r = el.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const cs = getComputedStyle(el);
+  if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') return { pass: false, detail: 'invisível' };
+  const inside = r.top >= -0.5 && r.left >= -0.5 && r.bottom <= vh + 0.5 && r.right <= vw + 0.5;
+  const cx = Math.min(Math.max(r.left + r.width / 2, 0), vw - 1);
+  const cy = Math.min(Math.max(r.top + r.height / 2, 0), vh - 1);
+  const top = document.elementFromPoint(cx, cy);
+  const covered = !(top && (top === el || el.contains(top)));
+  const box = `[${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}] em ${vw}×${vh}`;
+  return { pass: inside && !covered, detail: `${box}${inside ? '' : ' fora da janela'}${covered ? ` coberto por ${top ? top.tagName.toLowerCase() + (top.className ? `.${String(top.className).split(' ').join('.')}` : '') : '?'}` : ''}` };
+}
+
+/** 3. Ação principal visível sem rolar (página no topo). `target` é seletor ou Locator. */
+export async function checkVisibleWithoutScroll(page, target) {
+  const loc = typeof target === 'string' ? page.locator(target) : target;
+  if (!(await loc.count())) return { pass: false, detail: 'ausente' };
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return loc.first().evaluate(fullyVisibleInPage);
+}
+
+/** 4. Cartela/tabuleiro + ação juntos: os dois inteiros na janela ao mesmo tempo. */
+export async function checkTogether(page, a, b) {
+  const la = typeof a === 'string' ? page.locator(a) : a;
+  const lb = typeof b === 'string' ? page.locator(b) : b;
+  if (!(await la.count()) || !(await lb.count())) return { pass: false, detail: 'ausente' };
+  const ra = await la.first().evaluate(fullyVisibleInPage);
+  const rb = await lb.first().evaluate(fullyVisibleInPage);
+  return { pass: ra.pass && rb.pass, detail: `A ${ra.detail}; B ${rb.detail}` };
+}
+
+/** Áreas roláveis sem interseção (retângulos com área comum > 0,5 px²). */
+export async function checkDisjoint(page, selectors) {
+  return page.evaluate((sels) => {
+    const boxes = sels.map((s) => {
+      const n = document.querySelector(s);
+      return n ? { s, r: n.getBoundingClientRect() } : { s, r: null };
+    });
+    const missing = boxes.filter((b) => !b.r || !b.r.width || !b.r.height).map((b) => b.s);
+    if (missing.length) return { pass: false, detail: `ausente/oculto: ${missing.join(', ')}` };
+    const hits = [];
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i].r;
+        const b = boxes[j].r;
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (w > 0.5 && h > 0.5) hits.push(`${boxes[i].s} ∩ ${boxes[j].s} (${Math.round(w)}×${Math.round(h)})`);
+      }
+    }
+    return { pass: !hits.length, detail: hits.join('; ') || 'sem interseção' };
+  }, selectors);
+}
+
+/**
+ * Nada de dentro das áreas pinta por cima das barras: amostra pontos sobre cada barra com
+ * `elementsFromPoint` e falha se o nó do topo pertence a uma das áreas.
+ */
+export async function checkBarsNotCovered(page, barSelectors, areaSelectors) {
+  return page.evaluate(
+    ({ bars, areas }) => {
+      const areaEls = areas.map((s) => document.querySelector(s)).filter(Boolean);
+      const bad = [];
+      for (const s of bars) {
+        const bar = document.querySelector(s);
+        if (!bar) continue;
+        const r = bar.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        for (const fx of [0.1, 0.5, 0.9]) {
+          for (const fy of [0.25, 0.75]) {
+            const [first] = document.elementsFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+            if (first && areaEls.some((a) => a.contains(first))) bad.push(`${s}@${fx},${fy}`);
+          }
+        }
+      }
+      return { pass: !bad.length, detail: bad.length ? `coberto em ${bad.join(', ')}` : 'ok' };
+    },
+    { bars: barSelectors, areas: areaSelectors }
+  );
+}
+
+/** A página não rola na vertical (`scrollHeight <= innerHeight`). */
+export async function checkNoPageScroll(page) {
+  return page.evaluate(() => {
+    const sh = document.documentElement.scrollHeight;
+    return { pass: sh <= window.innerHeight + 1, detail: `scrollHeight ${sh} / innerHeight ${window.innerHeight}` };
+  });
+}
+
+/** 5. Alvos de toque visíveis ≥ 44 px nas duas dimensões (dentro de `scope`). */
+export async function checkTapTargets(page, scope = 'body', min = 44) {
+  return page.evaluate(
+    ({ scope, min }) => {
+      const root = document.querySelector(scope) || document.body;
+      const small = [];
+      let total = 0;
+      for (const n of root.querySelectorAll('button, [role="button"], a[href], summary, input:not([type="hidden"]), select, textarea')) {
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const r = n.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        total++;
+        if (r.width < min - 0.5 || r.height < min - 0.5) {
+          const label = (n.getAttribute('aria-label') || n.textContent || n.id || n.tagName).trim().slice(0, 24);
+          small.push(`"${label}" ${Math.round(r.width)}×${Math.round(r.height)}`);
+        }
+      }
+      return { pass: !small.length, detail: `${small.length}/${total} abaixo de ${min}px${small.length ? `: ${small.slice(0, 4).join(', ')}` : ''}` };
+    },
+    { scope, min }
+  );
+}
+
+/** Quantas linhas um elemento de texto ocupa (status da busca: 1 linha; erro até 2). */
+export async function textLines(locator) {
+  return locator.first().evaluate((n) => {
+    const cs = getComputedStyle(n);
+    let lh = parseFloat(cs.lineHeight);
+    if (!lh) lh = parseFloat(cs.fontSize) * 1.2;
+    const padding = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    return Math.round((n.getBoundingClientRect().height - padding) / lh);
+  });
+}
+
+// ---------- infraestrutura ----------
+
+function freePort() {
+  return new Promise((ok, fail) => {
+    const s = createServer();
+    s.unref();
+    s.on('error', fail);
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => ok(port));
+    });
+  });
+}
+
+/**
+ * Sobe o host Node num processo filho que termina sozinho: tempo limite próprio e saída quando o
+ * stdin (pipe com este script) fecha. Resolve com a URL base lida da saída do servidor.
+ */
+async function startServer(limitMs) {
+  const port = await freePort();
+  const entry = pathToFileURL(join(ROOT, 'server', 'index.js')).href;
+  const boot = [
+    `setTimeout(() => process.exit(0), ${limitMs}).unref();`,
+    "process.stdin.on('end', () => process.exit(0)); process.stdin.on('error', () => process.exit(0)); process.stdin.resume();",
+    `await import(${JSON.stringify(entry)});`,
+  ].join('\n');
+  const child = spawn(process.execPath, ['--input-type=module', '-e', boot, '--', '--port', String(port), '--ip', '127.0.0.1'], {
+    cwd: ROOT,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  const base = await new Promise((ok, fail) => {
+    let buf = '';
+    const timer = setTimeout(() => fail(new Error(`servidor não iniciou em 15 s:\n${buf}`)), 15000);
+    const onData = (d) => {
+      buf += d.toString();
+      const m = buf.match(/http:\/\/localhost:(\d+)\/host/);
+      if (m) {
+        clearTimeout(timer);
+        ok(`http://localhost:${m[1]}`);
+      }
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', (d) => (buf += d.toString()));
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      fail(new Error(`servidor saiu (código ${code}):\n${buf}`));
+    });
+  });
+  return { base, stop: () => child.kill() };
+}
+
+async function loadPlaywright() {
+  const tries = [];
+  if (process.env.PLAYWRIGHT_CORE) tries.push(pathToFileURL(join(resolve(process.env.PLAYWRIGHT_CORE), 'index.mjs')).href);
+  tries.push('playwright-core');
+  for (const spec of tries) {
+    try {
+      const mod = await import(spec);
+      return mod.chromium ? mod : mod.default;
+    } catch {
+      /* tenta o próximo */
+    }
+  }
+  console.error(
+    [
+      'playwright-core não encontrado.',
+      'Instale sem gravar no package.json:   npm i --no-save playwright-core',
+      'e, se faltar o navegador:              npx playwright-core install chromium',
+      'Ou aponte para uma cópia existente:    PLAYWRIGHT_CORE=<pasta do pacote> node tests/e2e/layout.mjs',
+    ].join('\n')
+  );
+  process.exit(2);
+}
+
+// ---------- suítes (quickstart.md › Automático) ----------
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function newPage(browser, base, label, vp, { app = false, name = 'Ana', catalogSize = 0 } = {}) {
+  const context = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: vp.width < 800, locale: 'pt-BR' });
+  await context.addInitScript((n) => {
+    try {
+      if (n && !localStorage.getItem('juntaai.name')) localStorage.setItem('juntaai.name', n);
+    } catch {
+      /* ignorado */
+    }
+  }, name);
+  if (app) {
+    await context.addInitScript(installSimulatedApp, { rooms: FAKE_ROOMS, discoveryDelayMs: 50 });
+    await routeFakeRooms(context);
+  }
+  if (catalogSize) await routeBigCatalog(context, catalogSize);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => pageErrors.push(`[${label}] ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/ERR_CONNECTION_REFUSED|Failed to load resource/.test(m.text())) pageErrors.push(`[${label}] console: ${m.text()}`);
+  });
+  return { context, page };
+}
+
+/**
+ * Catálogo simulado (SC-004): troca `/core/games/index.js` por um módulo que reexporta o original e
+ * devolve `size` jogos em `catalog()` (cópias dos reais com ids e nomes próprios).
+ */
+async function routeBigCatalog(context, size) {
+  await context.route(/\/core\/games\/index\.js$/, (route) => {
+    const orig = '/core/games/index.js?e2e-original';
+    route.fulfill({
+      status: 200,
+      contentType: 'text/javascript; charset=utf-8',
+      body: [
+        `import * as real from '${orig}';`,
+        `export * from '${orig}';`,
+        `export { default } from '${orig}';`,
+        'export function catalog() {',
+        '  const base = real.catalog();',
+        `  return Array.from({ length: ${size} }, (_, i) => {`,
+        '    const g = base[i % base.length];',
+        '    return i < base.length ? g : { ...g, id: `${g.id}-e2e${i}`, name: `${g.name} ${i + 1}` };',
+        '  });',
+        '}',
+      ].join('\n'),
+    });
+  });
+}
+
+const shot = (page, name, fullPage = false) => page.screenshot({ path: join(OUT, `${name}.png`), fullPage });
+
+async function commonChecks(page, label, vp) {
+  const o = await checkNoHorizontalOverflow(page);
+  record(`${label}: sem estouro horizontal`, o.pass, o.detail);
+  if (isLS(vp)) {
+    const b = await checkFixedBars(page);
+    record(`${label}: barras fixas ≤ 25% (LS)`, b.pass, b.detail);
+  }
+}
+
+const view = (page) => page.evaluate(() => document.body.dataset.view || '');
+const waitView = (page, name, timeout = 4000) =>
+  page.waitForFunction((n) => document.body.dataset.view === n, name, { timeout }).then(
+    () => true,
+    () => false
+  );
+
+/** Escolhe um jogo na grade de Criar pelo nome. */
+const pickGame = (page, name) => page.locator('.app-game', { has: page.locator('.app-game-name', { hasText: new RegExp(`^${name}$`) }) }).first().click();
+
+/** A última carta da grade, com a página rolada até o fim, não fica sob a barra fixa de Criar. */
+async function checkGridClearsBar(page) {
+  return page.evaluate(async () => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await new Promise((r) => setTimeout(r, 50));
+    const cards = document.querySelectorAll('.app-game');
+    const last = cards[cards.length - 1].getBoundingClientRect();
+    const bar = document.querySelector('.create-bar').getBoundingClientRect();
+    window.scrollTo(0, 0);
+    return { pass: last.bottom <= bar.top + 0.5, detail: `última carta até ${Math.round(last.bottom)}px, barra a partir de ${Math.round(bar.top)}px` };
+  });
+}
+
+/** Início: as duas ações visíveis sem rolar e alvos de toque. */
+async function centralStart(page, label, vp, prefix) {
+  await commonChecks(page, label, vp);
+  for (const sel of ['#create-room', '#join-room']) {
+    const r = await checkVisibleWithoutScroll(page, sel);
+    record(`${label}: ${sel} visível sem rolar`, r.pass, r.detail);
+  }
+  const t = await checkTapTargets(page, '.central');
+  record(`${label}: alvos de toque ≥ 44px`, t.pass, t.detail);
+  await shot(page, prefix);
+}
+
+/** Criar sala: barra fixa com #confirm-create, botão inativo sem jogo, rótulo com o jogo. */
+async function centralCreate(page, label, vp, prefix) {
+  record(`${label}: etapa Criar`, await waitView(page, 'criar'), await view(page));
+  const disabled = await page.locator('#confirm-create').isDisabled();
+  const lbl0 = (await page.locator('#confirm-create').innerText()).trim();
+  record(`${label}: confirmar inativo sem jogo`, disabled && /Escolha um jogo/.test(lbl0), lbl0);
+  await pickGame(page, 'Jogo da Velha');
+  await pickGame(page, 'Bingo');
+  const pressed = await page.locator('.app-game[aria-pressed="true"]').count();
+  const lbl = (await page.locator('#confirm-create').innerText()).trim();
+  record(`${label}: seleção única e rótulo "Criar sala de Bingo"`, pressed === 1 && lbl === 'Criar sala de Bingo', `${pressed} selecionado(s), "${lbl}"`);
+  await commonChecks(page, label, vp);
+  const c = await checkVisibleWithoutScroll(page, '#confirm-create');
+  record(`${label}: #confirm-create visível sem rolar`, c.pass, c.detail);
+  const g = await checkGridClearsBar(page);
+  record(`${label}: grade termina acima da barra fixa`, g.pass, g.detail);
+  // Os nomes dos jogos do catálogo real aparecem sem rolar (também em paisagem baixa).
+  const names = page.locator('.app-game-name');
+  for (let i = 0; i < (await names.count()); i++) {
+    const r = await checkVisibleWithoutScroll(page, names.nth(i));
+    record(`${label}: nome do jogo ${i + 1} visível sem rolar`, r.pass, r.detail);
+  }
+  const t = await checkTapTargets(page, '.central');
+  record(`${label}: alvos de toque ≥ 44px`, t.pass, t.detail);
+  await shot(page, prefix);
+}
+
+const suites = {
+  /** Central no navegador (host Node): Início (com e sem nome), ?aviso=, Criar e Entrar. */
+  async central(browser, base, vp) {
+    const label = `central ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await page.goto(`${base}${PAGES.central}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#create-room', { timeout: 5000 }).catch(() => {});
+      const state = await page.locator('.central-hero').getAttribute('data-name-state');
+      record(`${label}: cabeçalho com nome ("Olá, Ana")`, state === 'com-nome' && /Olá, Ana/.test(await page.locator('.greeting-text').innerText()), state);
+      await centralStart(page, `${label} início`, vp, `central-inicio-${vpName(vp)}`);
+
+      // Criar (navegador: sem "Nome da sala").
+      await page.click('#create-room');
+      record(`${label} criar: sem #room-name no navegador`, (await page.locator('#room-name').count()) === 0);
+      await centralCreate(page, `${label} criar`, vp, `central-criar-${vpName(vp)}`);
+
+      // Seta voltar → Início; Entrar.
+      await page.click('.screen-back');
+      record(`${label}: seta volta ao Início`, await waitView(page, 'inicio'));
+      await page.click('#join-room');
+      record(`${label} entrar: etapa Entrar`, await waitView(page, 'entrar'));
+      await commonChecks(page, `${label} entrar`, vp);
+      for (const sel of ['#join-this-room', '#room-address']) {
+        record(`${label} entrar: ${sel} presente`, (await page.locator(sel).count()) === 1);
+      }
+      const t = await checkTapTargets(page, '.central');
+      record(`${label} entrar: alvos de toque ≥ 44px`, t.pass, t.detail);
+      await shot(page, `central-entrar-${vpName(vp)}`);
+
+      // ?aviso= (FR-015): faixa no topo, URL limpa, os dois botões visíveis.
+      for (const aviso of ['closed', 'kicked']) {
+        await page.goto(`${base}${PAGES.central}?aviso=${aviso}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.notice-banner', { timeout: 3000 }).catch(() => {});
+        const banner = page.locator('.notice-banner[role="alert"]');
+        const okBanner = (await banner.count()) === 1 && (aviso !== 'kicked' || (await banner.evaluate((n) => n.classList.contains('is-error'))));
+        record(`${label} aviso=${aviso}: faixa de aviso`, okBanner);
+        record(`${label} aviso=${aviso}: URL sem ?aviso`, !new URL(page.url()).search, page.url());
+        const bv = await checkVisibleWithoutScroll(page, banner);
+        record(`${label} aviso=${aviso}: faixa visível`, bv.pass, bv.detail);
+        for (const sel of ['#create-room', '#join-room']) {
+          const r = await checkVisibleWithoutScroll(page, sel);
+          record(`${label} aviso=${aviso}: ${sel} visível sem rolar`, r.pass, r.detail);
+        }
+        await commonChecks(page, `${label} aviso=${aviso}`, vp);
+        await shot(page, `central-aviso-${aviso}-${vpName(vp)}`);
+      }
+    } finally {
+      await context.close();
+    }
+
+    // Sem nome: campo aberto, botões inativos com a dica.
+    const empty = await newPage(browser, base, `${label} sem nome`, vp, { name: '' });
+    try {
+      const p = empty.page;
+      await p.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+      await p.waitForSelector('#my-name', { timeout: 5000 }).catch(() => {});
+      const s = await p.evaluate(() => ({
+        state: document.querySelector('.central-hero').dataset.nameState,
+        field: !document.querySelector('.name-field').hidden,
+        create: document.querySelector('#create-room').disabled,
+        join: document.querySelector('#join-room').disabled,
+        hint: document.querySelector('#my-name-hint').textContent,
+      }));
+      record(`${label} sem nome: campo aberto e botões inativos com a dica`, s.state === 'sem-nome' && s.field && s.create && s.join && /Digite seu nome para continuar/.test(s.hint), JSON.stringify(s));
+      await commonChecks(p, `${label} sem nome`, vp);
+      await shot(p, `central-sem-nome-${vpName(vp)}`);
+      // Digitar e confirmar com Enter: "Olá, Bia" com o lápis; nome salvo só agora.
+      await p.fill('#my-name', 'Bia');
+      const before = await p.evaluate(() => localStorage.getItem('juntaai.name'));
+      await p.press('#my-name', 'Enter');
+      const after = await p.evaluate(() => ({ saved: localStorage.getItem('juntaai.name'), state: document.querySelector('.central-hero').dataset.nameState, create: document.querySelector('#create-room').disabled }));
+      record(`${label} sem nome: salva só ao confirmar`, !before && after.saved === 'Bia' && after.state === 'com-nome' && !after.create, `antes ${JSON.stringify(before)}, depois ${JSON.stringify(after)}`);
+      // Lápis, apagar e confirmar: o nome anterior continua.
+      await p.click('#edit-name');
+      await p.fill('#my-name', '');
+      await p.press('#my-name', 'Enter');
+      const kept = await p.evaluate(() => localStorage.getItem('juntaai.name'));
+      record(`${label} sem nome: vazio mantém o anterior`, kept === 'Bia', kept);
+    } finally {
+      await empty.context.close();
+    }
+  },
+
+  /**
+   * Central com o app simulado: nome da sala em Criar, lista de salas (nome de 40 caracteres), status
+   * da busca e "voltar" do Android (Entrar → Início → minimizar).
+   */
+  async app(browser, base, vp) {
+    const label = `app ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true });
+    try {
+      await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+      const sim = await page.evaluate(() => Boolean(window.__juntaaiSim && window.Capacitor.isNativePlatform()));
+      record(`${label}: app simulado ativo`, sim);
+      await page.waitForSelector('#create-room', { timeout: 5000 }).catch(() => {});
+
+      // Criar: "Nome da sala" sugerido.
+      await page.click('#create-room');
+      await page.waitForSelector('#room-name', { timeout: 3000 }).catch(() => {});
+      record(`${label} criar: campo #room-name presente`, (await page.locator('#room-name').count()) === 1);
+      if (await page.locator('#room-name').count()) {
+        const v = await page.inputValue('#room-name');
+        record(`${label} criar: nome sugerido "Sala de Ana"`, v === 'Sala de Ana', v);
+      }
+      await centralCreate(page, `${label} criar`, vp, `app-criar-${vpName(vp)}`);
+
+      // Volta pelo botão do Android (simulado): Criar → Início.
+      await page.evaluate(() => window.__juntaaiSim.emit('App', 'backButton', { canGoBack: true }));
+      record(`${label}: "voltar" do Android em Criar → Início`, await waitView(page, 'inicio'), await view(page));
+
+      // Entrar: lista de salas.
+      await page.click('#join-room');
+      record(`${label} entrar: etapa Entrar`, await waitView(page, 'entrar'));
+      const cards = page.locator('.room-card');
+      await cards.nth(FAKE_ROOMS.length - 1).waitFor({ timeout: 6000 }).catch(() => {});
+      await page.waitForFunction((n) => document.body.textContent.includes(n), LONG_ROOM, { timeout: 3000 }).catch(() => {});
+      const n = await cards.count();
+      record(`${label}: ${FAKE_ROOMS.length} salas fictícias listadas`, n === FAKE_ROOMS.length, `${n} cartões`);
+      const longCard = cards.filter({ hasText: LONG_ROOM });
+      record(`${label}: sala de 40 caracteres presente`, (await longCard.count()) === 1);
+      await commonChecks(page, `${label} entrar`, vp);
+      if (await longCard.count()) {
+        const t = await longCard.first().evaluate((card) => {
+          const title = card.querySelector('.title') || card;
+          const cr = card.getBoundingClientRect();
+          const tr = title.getBoundingClientRect();
+          const ellipsis = getComputedStyle(title).textOverflow === 'ellipsis';
+          return {
+            pass: cr.right <= document.documentElement.clientWidth + 0.5 && tr.right <= cr.right + 0.5,
+            detail: `cartão ${Math.round(cr.left)}–${Math.round(cr.right)}px, título até ${Math.round(tr.right)}px${ellipsis && title.scrollWidth > title.clientWidth ? ', com reticências' : ''}`,
+          };
+        });
+        record(`${label}: cartão da sala longa cabe na largura`, t.pass, t.detail);
+      }
+      const status = page.locator('.search-status');
+      if (await status.count()) {
+        await page.waitForFunction(() => /encontrada/.test(document.querySelector('.search-status').textContent), null, { timeout: 4000 }).catch(() => {});
+        const text = (await status.first().innerText()).trim();
+        record(`${label}: status da busca sem "(s)"`, !!text && !/\(s\)/.test(text), text);
+        const lines = await textLines(status);
+        record(`${label}: status da busca em 1 linha`, lines <= 1, `${lines} linha(s)`);
+      } else {
+        record(`${label}: status da busca presente`, false, 'ausente');
+      }
+      const t = await checkTapTargets(page, '.central');
+      record(`${label} entrar: alvos de toque ≥ 44px`, t.pass, t.detail);
+      await shot(page, `app-entrar-${vpName(vp)}`);
+
+      // "Voltar" do Android: Entrar → Início (busca para) → minimizar.
+      const stopsBefore = await page.evaluate(() => window.__juntaaiSim.calls.filter((c) => c.method === 'stopDiscovery').length);
+      await page.evaluate(() => window.__juntaaiSim.emit('App', 'backButton', { canGoBack: true }));
+      const backOk = await waitView(page, 'inicio');
+      await sleep(100);
+      const stopsAfter = await page.evaluate(() => window.__juntaaiSim.calls.filter((c) => c.method === 'stopDiscovery').length);
+      record(`${label}: "voltar" do Android em Entrar → Início e a busca para`, backOk && stopsAfter > stopsBefore, `stopDiscovery ${stopsBefore} → ${stopsAfter}`);
+      await page.evaluate(() => window.__juntaaiSim.emit('App', 'backButton', { canGoBack: false }));
+      await sleep(100);
+      const min = await page.evaluate(() => window.__juntaaiSim.calls.some((c) => c.method === 'minimizeApp'));
+      record(`${label}: "voltar" do Android no Início minimiza`, min && (await view(page)) === 'inicio');
+
+      // SC-002: do Início, 2 toques até a tela do jogador da sala encontrada (com o nome do início).
+      const bia = FAKE_ROOMS[1];
+      const navs = [];
+      await page.route(`http://${bia.host}:${bia.port}/?**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>jogador</title>' }));
+      page.on('request', (r) => {
+        if (r.isNavigationRequest()) navs.push(r.url());
+      });
+      let taps = 0;
+      await page.click('#join-room');
+      taps++;
+      const biaCard = page.locator('.room-card', { hasText: 'Bingo em andamento' });
+      await biaCard.waitFor({ timeout: 6000 });
+      await biaCard.click();
+      taps++;
+      await page.waitForURL(new RegExp(`${bia.host.replace(/\./g, '\\.')}:${bia.port}`), { timeout: 5000 }).catch(() => {});
+      const target = navs.find((u) => u.includes(`${bia.host}:${bia.port}`)) || '';
+      record(`${label}: SC-002 entra na sala em ${taps} toques`, taps <= 2 && target === `http://${bia.host}:${bia.port}/?app=1&name=Ana`, target);
+    } finally {
+      await context.close();
+    }
+  },
+
+  /** SC-004: catálogo simulado com 12 jogos a 360×740 (app simulado, com "Nome da sala"). */
+  async catalog(browser, base) {
+    const vp = { width: 360, height: 740 };
+    const label = `catálogo-12 ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true, catalogSize: 12 });
+    try {
+      await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#create-room', { timeout: 5000 });
+      await page.click('#create-room');
+      await waitView(page, 'criar');
+      const g = await page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('.app-game'));
+        const tops = cards.map((c) => Math.round(c.getBoundingClientRect().top));
+        const firstRow = cards.filter((c, i) => tops[i] === tops[0]).length;
+        const grid = document.querySelector('.app-games').getBoundingClientRect();
+        return { count: cards.length, cols: firstRow, height: Math.round(grid.height), vh: window.innerHeight };
+      });
+      record(`${label}: 12 jogos na grade`, g.count === 12, `${g.count}`);
+      record(`${label}: ≥ 2 colunas`, g.cols >= 2, `${g.cols} colunas`);
+      record(`${label}: grade ≤ 3 alturas de tela`, g.height <= 3 * g.vh, `${g.height}px para ${g.vh}px (${(g.height / g.vh).toFixed(2)}×)`);
+      const c = await checkVisibleWithoutScroll(page, '#confirm-create');
+      record(`${label}: #confirm-create visível sem rolar`, c.pass, c.detail);
+      await pickGame(page, 'Bingo 11');
+      const end = await page.evaluate(async () => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await new Promise((r) => setTimeout(r, 50));
+        const b = document.querySelector('#confirm-create').getBoundingClientRect();
+        return { pass: b.top >= 0 && b.bottom <= window.innerHeight, detail: `${Math.round(b.top)}–${Math.round(b.bottom)} de ${window.innerHeight}`, label: document.querySelector('#confirm-create').textContent.trim() };
+      });
+      record(`${label}: #confirm-create visível com a grade no fim`, end.pass && /Bingo 11/.test(end.label), `${end.detail}, "${end.label}"`);
+      const gc = await checkGridClearsBar(page);
+      record(`${label}: última carta acima da barra`, gc.pass, gc.detail);
+      const o = await checkNoHorizontalOverflow(page);
+      record(`${label}: sem estouro horizontal`, o.pass, o.detail);
+      await shot(page, `catalogo-12-${vpName(vp)}`);
+      await shot(page, `catalogo-12-${vpName(vp)}-inteira`, true);
+    } finally {
+      await context.close();
+    }
+  },
+
+  /**
+   * Histórico (contracts/central-navigation.md › URL e histórico): pushState ao abrir Criar, rascunho
+   * no state, replace ao criar, volta do jogador para Entrar e volta pelo cache do navegador.
+   */
+  async history(browser, base) {
+    const vp = { width: 360, height: 740 };
+    const label = `histórico ${vpName(vp)}`;
+    {
+      const { context, page } = await newPage(browser, base, label, vp);
+      try {
+        await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#create-room');
+        const len0 = await page.evaluate(() => history.length);
+        await page.click('#create-room');
+        await waitView(page, 'criar');
+        const s1 = await page.evaluate(() => ({ len: history.length, state: history.state, url: location.href }));
+        record(`${label}: Criar empilha uma entrada (pushState)`, s1.len === len0 + 1 && s1.state && s1.state.juntaaiView === 'criar' && !new URL(s1.url).search, `${len0} → ${s1.len}, ${JSON.stringify(s1.state)}`);
+        await pickGame(page, 'Bingo');
+        await sleep(400);
+        const draft = await page.evaluate(() => history.state && history.state.draft);
+        record(`${label}: rascunho no history.state`, draft && draft.game === 'bingo', JSON.stringify(draft));
+        // Recarregar: a etapa e o jogo voltam pelo history.state.
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const restored = (await waitView(page, 'criar')) && (await page.locator('.app-game[aria-pressed="true"]').innerText()).includes('Bingo');
+        record(`${label}: recarregar mantém Criar com o Bingo`, restored, await view(page));
+        // Confirmar: location.replace para o painel (o "voltar" do painel não reabre Criar).
+        const navs = [];
+        page.on('request', (r) => {
+          if (r.isNavigationRequest()) navs.push(r.url());
+        });
+        await page.click('#confirm-create');
+        await page.waitForURL(/\/host/, { timeout: 5000 }).catch(() => {});
+        const hostUrl = navs.find((u) => /\/host/.test(u)) || '';
+        const len2 = await page.evaluate(() => history.length);
+        record(`${label}: confirmar abre /host?game=bingo`, /\/host\?game=bingo$/.test(hostUrl), hostUrl);
+        // Criar sala → Bingo → Criar sala de Bingo (o recarregar no meio não conta como toque).
+        record(`${label}: SC-001 cria a sala em 3 toques`, /\/host\?game=bingo$/.test(hostUrl), 'Criar sala → Bingo → Criar sala de Bingo');
+        record(`${label}: confirmar substitui a entrada (replace)`, len2 === len0 + 1, `history.length ${len2} (início ${len0})`);
+        await page.goBack({ waitUntil: 'domcontentloaded' });
+        const back = await waitView(page, 'inicio');
+        record(`${label}: "voltar" do painel vai ao Início, não a Criar`, back && /\/central/.test(page.url()), `${page.url()} · ${await view(page)}`);
+      } finally {
+        await context.close();
+      }
+    }
+    // Entrar → tela do jogador → voltar: Entrar volta pelo history.state.
+    {
+      const { context, page } = await newPage(browser, base, `${label} jogador`, vp);
+      try {
+        await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+        await page.click('#join-room');
+        await waitView(page, 'entrar');
+        const navs = [];
+        page.on('request', (r) => {
+          if (r.isNavigationRequest()) navs.push(r.url());
+        });
+        await page.click('#join-this-room');
+        await page.getByRole('button', { name: /Entrar na sala/ }).first().waitFor({ timeout: 5000 }).catch(() => {});
+        const playerNav = navs.find((u) => new URL(u).pathname === '/') || '';
+        record(`${label}: Entrar nesta sala abre /?name=Ana`, /\/\?name=Ana$/.test(playerNav), playerNav);
+        await page.goBack({ waitUntil: 'domcontentloaded' });
+        record(`${label}: voltar do jogador restaura Entrar`, await waitView(page, 'entrar'), `${page.url()} · ${await view(page)}`);
+        await page.goBack({ waitUntil: 'domcontentloaded' });
+        record(`${label}: voltar de novo vai ao Início`, await waitView(page, 'inicio'), await view(page));
+      } finally {
+        await context.close();
+      }
+    }
+    // Cache do navegador (bfcache): o Playwright o desliga por padrão; um Chromium próprio sem essa
+    // opção. `pageshow` com `persisted` recarrega a página e a etapa volta pelo history.state.
+    let bf = null;
+    try {
+      bf = await browser._e2eChromium.launch({ headless: true, ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+    } catch {
+      bf = null;
+    }
+    {
+      const b = bf || browser;
+      const { context, page } = await newPage(b, base, `${label} bfcache`, vp);
+      try {
+        await context.addInitScript(() => {
+          addEventListener('pageshow', (e) => {
+            if (e.persisted) sessionStorage.setItem('e2e.bfcache', String(Date.now()));
+          });
+        });
+        await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+        await page.click('#join-room');
+        await waitView(page, 'entrar');
+        await page.click('#join-this-room');
+        await page.waitForURL((u) => new URL(u).pathname === '/', { timeout: 5000 });
+        await page.getByRole('button', { name: /Entrar na sala/ }).first().waitFor({ timeout: 5000 }).catch(() => {});
+        await page.goBack({ waitUntil: 'domcontentloaded' });
+        await sleep(600);
+        await page.waitForLoadState('domcontentloaded');
+        let r = await page.evaluate(() => ({
+          bf: sessionStorage.getItem('e2e.bfcache'),
+          nav: (performance.getEntriesByType('navigation')[0] || {}).type,
+          view: document.body.dataset.view,
+        }));
+        let how = 'cache do navegador real';
+        if (!r.bf) {
+          // Página não entrou no cache: simula o pageshow persistido e confere a recarga.
+          how = 'pageshow persistido simulado';
+          await Promise.all([
+            page.waitForEvent('load', { timeout: 5000 }),
+            page.evaluate(() => {
+              sessionStorage.setItem('e2e.bfcache', 'sim');
+              dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            }),
+          ]).catch(() => {});
+          await page.waitForLoadState('domcontentloaded');
+          await sleep(200);
+          r = await page.evaluate(() => ({ bf: sessionStorage.getItem('e2e.bfcache'), nav: (performance.getEntriesByType('navigation')[0] || {}).type, view: document.body.dataset.view }));
+        }
+        record(`${label}: volta pelo cache recarrega e restaura Entrar`, !!r.bf && r.nav === 'reload' && r.view === 'entrar', `${how}; navegação "${r.nav}", etapa "${r.view}"`);
+      } finally {
+        await context.close();
+        if (bf) await bf.close().catch(() => {});
+      }
+    }
+  },
+
+  /** FR-014: girar com o teclado aberto e com um jogo selecionado (simulado pelo tamanho da janela). */
+  async rotation(browser, base) {
+    const label = 'rotação';
+    const fieldVisible = (page, sel) =>
+      page.evaluate((s) => {
+        const el = document.querySelector(s);
+        const vv = window.visualViewport;
+        const r = el.getBoundingClientRect();
+        return { pass: r.top >= vv.offsetTop - 1 && r.bottom <= vv.offsetTop + vv.height + 1, detail: `campo ${Math.round(r.top)}–${Math.round(r.bottom)}, área ${Math.round(vv.offsetTop)}–${Math.round(vv.offsetTop + vv.height)}` };
+      }, sel);
+    {
+      const { context, page } = await newPage(browser, base, label, { width: 360, height: 740 }, { app: true });
+      try {
+        await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+        await page.click('#create-room');
+        await page.waitForSelector('#room-name');
+        await pickGame(page, 'Bingo');
+        await page.evaluate(() => {
+          window.__e2eNode = document.querySelector('#room-name');
+        });
+        await page.fill('#room-name', 'Sala do Teste');
+        await page.focus('#room-name');
+        record(`${label} criar: barra some ao digitar`, await page.evaluate(() => document.body.classList.contains('typing') && getComputedStyle(document.querySelector('.create-bar')).display === 'none'));
+        await page.setViewportSize({ width: 360, height: 420 }); // teclado aberto, em pé
+        await sleep(300);
+        let f = await fieldVisible(page, '#room-name');
+        record(`${label} criar: campo visível com teclado (em pé)`, f.pass, f.detail);
+        await page.setViewportSize({ width: 740, height: 170 }); // gira com o teclado aberto
+        await sleep(400);
+        f = await fieldVisible(page, '#room-name');
+        record(`${label} criar: campo visível com teclado (paisagem)`, f.pass, f.detail);
+        await shot(page, 'rotacao-criar-teclado-paisagem');
+        record(`${label} criar: foco mantido ao girar`, await page.evaluate(() => document.activeElement && document.activeElement.id === 'room-name'));
+        await page.setViewportSize({ width: 740, height: 200 }); // barra de sugestões muda 30 px
+        await sleep(200);
+        record(`${label} criar: ajuste pequeno da altura não fecha o campo`, await page.evaluate(() => document.activeElement && document.activeElement.id === 'room-name'));
+        await page.setViewportSize({ width: 740, height: 360 }); // teclado fecha
+        await sleep(300);
+        const st = await page.evaluate(() => ({
+          typing: document.body.classList.contains('typing'),
+          bar: getComputedStyle(document.querySelector('.create-bar')).display,
+          same: window.__e2eNode === document.querySelector('#room-name'),
+          val: document.querySelector('#room-name').value,
+          sel: (document.querySelector('.app-game[aria-pressed=true]') || {}).textContent || '',
+          view: document.body.dataset.view,
+        }));
+        record(`${label} criar: barra fixa volta depois de girar e fechar o teclado`, !st.typing && st.bar !== 'none', JSON.stringify({ typing: st.typing, bar: st.bar }));
+        record(`${label} criar: nada se perde (mesmo nó, nome, jogo, etapa)`, st.same && st.val === 'Sala do Teste' && /Bingo/.test(st.sel) && st.view === 'criar', JSON.stringify({ ...st, sel: st.sel.slice(0, 20) }));
+        await shot(page, 'rotacao-criar-paisagem');
+        await page.setViewportSize({ width: 360, height: 740 });
+        await sleep(300);
+        const c = await checkVisibleWithoutScroll(page, '#confirm-create');
+        record(`${label} criar: em pé de novo, #confirm-create visível`, c.pass, c.detail);
+      } finally {
+        await context.close();
+      }
+    }
+    {
+      const { context, page } = await newPage(browser, base, `${label} início`, { width: 740, height: 360 }, { app: true });
+      try {
+        await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+        await page.click('#edit-name');
+        await page.fill('#my-name', 'Anabela');
+        await page.setViewportSize({ width: 740, height: 170 });
+        await sleep(400);
+        let f = await fieldVisible(page, '#my-name');
+        record(`${label} início: #my-name visível com teclado (paisagem)`, f.pass, f.detail);
+        await shot(page, 'rotacao-inicio-teclado-paisagem');
+        await page.setViewportSize({ width: 360, height: 420 }); // gira para em pé, ainda digitando
+        await sleep(300);
+        const mid = await page.evaluate(() => ({ val: document.querySelector('#my-name').value, focus: document.activeElement && document.activeElement.id }));
+        record(`${label} início: nome em digitação mantido ao girar`, mid.val === 'Anabela' && mid.focus === 'my-name', JSON.stringify(mid));
+        await page.setViewportSize({ width: 360, height: 740 });
+        await sleep(300);
+        await page.click('#join-room');
+        await waitView(page, 'entrar');
+        await page.setViewportSize({ width: 740, height: 360 });
+        await page.locator('#room-address').evaluate((n) => {
+          const d = n.closest('details');
+          if (d) d.open = true;
+        });
+        await page.focus('#room-address');
+        await page.setViewportSize({ width: 740, height: 170 });
+        await sleep(400);
+        f = await fieldVisible(page, '#room-address');
+        record(`${label} entrar: #room-address visível com teclado (paisagem)`, f.pass, f.detail);
+        await shot(page, 'rotacao-entrar-teclado-paisagem');
+      } finally {
+        await context.close();
+      }
+    }
+  },
+
+  /** Painel do host: lobby, janelas, seletor, jogo (Bingo e Velha), "Jogar também" e o jogador. */
+  async host(browser, base, vp) {
+    const H = await newPage(browser, base, `host ${vpName(vp)}`, vp, { name: 'Hostina' });
+    const P = await newPage(browser, base, `jogador-jogo ${vpName(vp)}`, vp, { name: 'Bia' });
+    try {
+      await hostFlow(H.page, P.page, base, vp);
+    } finally {
+      await H.context.close();
+      await P.context.close();
+    }
+  },
+
+  /** Entrada do jogador (`/` e `/?name=…`, inalterada) e leitor de QR. */
+  async player(browser, base, vp) {
+    const label = `jogador ${vpName(vp)}`;
+    const { context, page } = await newPage(browser, base, label, vp, { name: '' });
+    try {
+      await page.goto(`${base}${PAGES.player}`, { waitUntil: 'domcontentloaded' });
+      const btn = page.getByRole('button', { name: /Entrar na sala/ });
+      await btn.first().waitFor({ timeout: 5000 }).catch(() => {});
+      await commonChecks(page, label, vp);
+      const r = await checkVisibleWithoutScroll(page, btn);
+      record(`${label}: botão Entrar visível sem rolar`, r.pass, r.detail);
+      const t = await checkTapTargets(page, 'form');
+      record(`${label}: alvos de toque ≥ 44px no formulário`, t.pass, t.detail);
+      await shot(page, `jogador-${vpName(vp)}`);
+
+      // Aberta direto por /?name=… (link do convite e da central): igual à 3.1.0.
+      await page.goto(`${base}${PAGES.player}?name=${encodeURIComponent('Zé Bia')}`, { waitUntil: 'domcontentloaded' });
+      await btn.first().waitFor({ timeout: 5000 }).catch(() => {});
+      const s = await page.evaluate(() => ({
+        url: location.href,
+        value: (document.querySelector('form input') || {}).value,
+        central: Boolean(document.querySelector('#create-room, .central')),
+      }));
+      record(`${label} ?name=: nome preenchido, URL limpa e sem a central`, s.value === 'Zé Bia' && !new URL(s.url).search && !s.central, JSON.stringify(s));
+      const r2 = await checkVisibleWithoutScroll(page, btn);
+      record(`${label} ?name=: botão Entrar visível sem rolar`, r2.pass, r2.detail);
+    } finally {
+      await context.close();
+    }
+    await qrFlow(browser, base, vp);
+  },
+};
+
+// ---------- host: jogo, "Jogar também", janelas e seletor ----------
+
+async function cellsMin(page, scope) {
+  return page.evaluate((s) => {
+    const cells = [...document.querySelectorAll(`${s} .card .cell`)];
+    if (!cells.length) return { pass: false, detail: 'sem células' };
+    const m = Math.min(...cells.map((c) => Math.min(c.getBoundingClientRect().width, c.getBoundingClientRect().height)));
+    return { pass: m >= 43.5, detail: `menor célula ${m.toFixed(1)}px` };
+  }, scope);
+}
+
+/** Cartão da mesa do Jogo da Velha: nada passa da borda e nenhum nome de jogador some nas reticências. */
+async function checkTableCard(page, scope) {
+  return page.evaluate((s) => {
+    const card = document.querySelector(`${s} .match-table`);
+    if (!card) return { pass: false, detail: 'sem mesa' };
+    const cr = card.getBoundingClientRect();
+    const out = [...card.querySelectorAll('*')].filter((n) => {
+      const r = n.getBoundingClientRect();
+      return r.width && (r.right > cr.right + 0.5 || r.left < cr.left - 0.5);
+    });
+    // Nome cortado só é aceito com largura legível (≥ 60 px antes das reticências).
+    const seats = [...card.querySelectorAll('.match-seat-name')].map((n) => ({ w: Math.round(n.getBoundingClientRect().width), cut: n.scrollWidth > n.clientWidth + 1 }));
+    const names = seats.map((x) => `${x.w}${x.cut ? '…' : ''}`);
+    const pass = !out.length && seats.length > 0 && seats.every((x) => !x.cut || x.w >= 60);
+    return { pass, detail: `cartão ${Math.round(cr.width)}px; nomes ${names.join('/')}px${out.length ? `; passa da borda: ${out.slice(0, 2).map((n) => n.className || n.tagName).join(', ')}` : ''}` };
+  }, scope);
+}
+
+async function endAnyGame(page) {
+  if (await page.locator('.host-game').count()) {
+    await page.locator('.gamebar button.danger').click();
+    await page.locator('.confirm-actions button.danger, .confirm-actions button.primary').last().click();
+    await page.waitForSelector('#app > .grid-2', { timeout: 5000 });
+  }
+}
+
+const AREAS = ['.host-pane', '.host-play-pane'];
+const BARS = ['.topbar', '.host-game-head .gamebar', '.host-tabs'];
+
+async function hostGameChecks(page, label, vp) {
+  record(`${label}: in-game ligado`, await page.evaluate(() => document.body.classList.contains('in-game')));
+  let r = await checkNoPageScroll(page);
+  record(`${label}: página não rola`, r.pass, r.detail);
+  r = await checkNoHorizontalOverflow(page);
+  record(`${label}: sem estouro horizontal`, r.pass, r.detail);
+  r = await checkTapTargets(page, '.host-game-head');
+  record(`${label}: alvos ≥ 44px na barra do jogo`, r.pass, r.detail);
+  if (isLS(vp)) {
+    const hb = await page.evaluate(() => Math.round(document.querySelector('.host-game-head').getBoundingClientRect().bottom));
+    record(`${label}: topo + linha do jogo ≤ 90px (LS)`, hb <= 90, `fundo da linha ${hb}px`);
+    r = await page.evaluate(() => {
+      const g = document.querySelector('.host-game-head .gamebar').getBoundingClientRect();
+      const t = document.querySelector('.host-tabs');
+      const tr = t.hidden ? null : t.getBoundingClientRect();
+      return { pass: g.height <= 46 && (!tr || Math.abs(tr.top - g.top) < 4), detail: `barra h=${Math.round(g.height)}${tr ? `, abas no topo ${Math.round(tr.top)} vs ${Math.round(g.top)}` : ''}` };
+    });
+    record(`${label}: barra do jogo e abas numa linha (LS)`, r.pass, r.detail);
+    r = await page.evaluate(() => {
+      const g = document.querySelector('.host-game-head .gamebar');
+      const h1 = g.querySelector('h1').getBoundingClientRect();
+      const t = document.querySelector('.host-tabs');
+      const tl = t.hidden ? Infinity : t.getBoundingClientRect().left;
+      const right = g.getBoundingClientRect().right;
+      return {
+        pass: g.scrollWidth <= g.clientWidth + 1 && right <= tl + 1 && h1.width >= 30,
+        detail: `scroll ${g.scrollWidth}/${g.clientWidth}, barra até ${Math.round(right)}, abas em ${tl === Infinity ? '-' : Math.round(tl)}, título ${Math.round(h1.width)}px`,
+      };
+    });
+    record(`${label}: barra do jogo sem estouro, título visível e abas sem cobrir botões (LS)`, r.pass, r.detail);
+  }
+  for (const a of AREAS) {
+    const vis = await page.locator(a).evaluate((n) => getComputedStyle(n).display !== 'none').catch(() => false);
+    if (!vis) continue;
+    r = await page.locator(a).evaluate((n) => ({ pass: n.scrollWidth <= n.clientWidth + 1, detail: `${n.scrollWidth}/${n.clientWidth}` }));
+    record(`${label}: ${a} sem estouro horizontal`, r.pass, r.detail);
+    await page.locator(a).evaluate((n) => {
+      n.scrollTop = n.scrollHeight;
+    });
+    await sleep(80);
+    r = await checkBarsNotCovered(page, BARS, AREAS);
+    record(`${label}: ${a} rolada até o fim não cobre topo/barra/abas`, r.pass, r.detail);
+    r = await checkNoPageScroll(page);
+    record(`${label}: ${a} rolada até o fim, página não rola`, r.pass, r.detail);
+    await page.locator(a).evaluate((n) => {
+      n.scrollTop = 0;
+    });
+  }
+}
+
+/** Ação principal de uma janela inteira na tela e não coberta. */
+const modalAction = (loc) =>
+  loc.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { pass: r.bottom <= innerHeight && r.top >= 0 && (top === el || el.contains(top)), detail: `${Math.round(r.top)}–${Math.round(r.bottom)} de ${innerHeight}` };
+  });
+
+async function hostFlow(page, pl, base, vp) {
+  const v = vpName(vp);
+  await page.goto(`${base}${PAGES.host}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.game-card, .host-game', { timeout: 8000 });
+  await endAnyGame(page);
+  // Lobby.
+  await commonChecks(page, `host-lobby ${v}`, vp);
+  record(`host-lobby ${v}: in-game desligado`, !(await page.evaluate(() => document.body.classList.contains('in-game'))));
+  if (isLS(vp)) {
+    const side = await page.evaluate(() => {
+      const a = document.querySelector('#app > .grid-2 > .invite').getBoundingClientRect();
+      const b = document.querySelector('#app > .grid-2 > .stack').getBoundingClientRect();
+      const q = document.querySelector('.invite-card .qr');
+      const qr = q && q.getBoundingClientRect();
+      return { pass: a.right <= b.left + 1 && (!qr || qr.bottom <= innerHeight), detail: `convite ${Math.round(a.left)}–${Math.round(a.right)}, lista ${Math.round(b.left)}; QR ${qr ? `${Math.round(qr.width)}px até ${Math.round(qr.bottom)}` : '-'}` };
+    });
+    record(`host-lobby ${v}: QR ao lado da lista e inteiro (LS)`, side.pass, side.detail);
+  }
+  await shot(page, `host-lobby-${v}`);
+
+  // Sala só com quem joga agora: remove jogadores de viewports anteriores (saem por tempo, ~30 s).
+  for (let i = 0; i < 20 && (await page.locator('.kick-btn').count()); i++) {
+    await page.locator('.kick-btn').first().click();
+    await page.locator('.confirm-actions button.danger').last().click();
+    await sleep(250);
+  }
+
+  // Jogador entra.
+  await pl.goto(`${base}${PAGES.player}`, { waitUntil: 'domcontentloaded' });
+  const nameIn = pl.locator('form input').first();
+  await nameIn.waitFor({ timeout: 5000 });
+  if (!(await nameIn.inputValue())) await nameIn.fill('Bia');
+  await pl.getByRole('button', { name: /Entrar na sala/ }).click();
+  await sleep(500);
+
+  for (const game of ['Bingo', 'Jogo da Velha']) {
+    const g = game === 'Bingo' ? 'bingo' : 'velha';
+    // Janela de configuração + seletor.
+    await page.locator('.game-card', { hasText: game }).first().click();
+    await page.waitForSelector('.modal', { timeout: 3000 });
+    const startBtn = page.locator('.modal button[type=submit]');
+    let r = await modalAction(startBtn);
+    record(`janela ${g} ${v}: botão principal visível sem rolar`, r.pass, r.detail);
+    const trig = page.locator('.modal .picker-trigger').first();
+    if (await trig.count()) {
+      await trig.click();
+      await page.waitForSelector('.picker-sheet', { timeout: 2000 });
+      await sleep(300);
+      r = await page.evaluate(() => {
+        const s = document.querySelector('.picker-sheet').getBoundingClientRect();
+        const l = document.querySelector('.picker-list').getBoundingClientRect();
+        return { pass: s.top >= 0 && s.bottom <= innerHeight && l.height > 40, detail: `cartão ${Math.round(s.left)},${Math.round(s.top)} ${Math.round(s.width)}×${Math.round(s.height)}; lista ${Math.round(l.height)}px` };
+      });
+      record(`seletor ${g} ${v}: lista visível`, r.pass, r.detail);
+      await shot(page, `seletor-${g}-${v}`);
+      await page.keyboard.press('Escape');
+      await sleep(300);
+    }
+    await shot(page, `janela-${g}-${v}`);
+    await startBtn.click();
+    await page.waitForSelector('.host-game', { timeout: 5000 });
+    await sleep(600);
+    if (g === 'bingo') {
+      const draw = page.getByRole('button', { name: /Sortear número/ });
+      r = await checkVisibleWithoutScroll(page, draw);
+      record(`host-bingo ${v}: "Sortear número" visível sem rolar`, r.pass, r.detail);
+      await draw.click().catch(() => {});
+      await sleep(300);
+    }
+    await hostGameChecks(page, `host-${g} ${v} (só painel)`, vp);
+    await shot(page, `host-${g}-painel-${v}`);
+
+    // "Jogar também".
+    await page.locator('.gamebar button', { hasText: /Jogar também/ }).or(page.locator('.gamebar button[aria-label="Jogar também"]')).first().click();
+    await page.waitForSelector('.modal input', { timeout: 3000 });
+    const entrar = page.locator('.modal button[type=submit]');
+    r = await modalAction(entrar);
+    record(`janela jogar ${g} ${v}: "Entrar no jogo" visível`, r.pass, r.detail);
+    await entrar.click();
+    await page.waitForFunction(() => document.querySelector('.host-split.playing'), null, { timeout: 5000 });
+    await sleep(900);
+    const side = vp.width >= 1100;
+    if (g === 'velha') {
+      // Host + Bia: "Começar rodada" forma uma mesa com os dois (tabuleiro no painel e no jogador).
+      if (!side) await page.locator('#host-tab-panel').click();
+      await page.locator('.host-pane').getByRole('button', { name: 'Começar rodada' }).click();
+      await page.waitForSelector('.host-play-pane .velha-board', { timeout: 5000 }).catch(() => {});
+      await pl.waitForSelector('.velha-board', { timeout: 5000 }).catch(() => {});
+      record(`host-velha ${v}: rodada com tabuleiro no host e no jogador`, (await page.locator('.host-play-pane .velha-board').count()) > 0 && (await pl.locator('.velha-board').count()) > 0);
+    }
+    if (side) {
+      r = await checkDisjoint(page, AREAS);
+      record(`host-${g} ${v}: lado a lado sem interseção`, r.pass, r.detail);
+      await hostGameChecks(page, `host-${g} ${v} (lado a lado)`, vp);
+      await shot(page, `host-${g}-lado-a-lado-${v}`);
+    } else {
+      for (const tab of ['play', 'panel']) {
+        await page.locator(tab === 'play' ? '#host-tab-play' : '#host-tab-panel').click();
+        await sleep(300);
+        await hostGameChecks(page, `host-${g} ${v} (aba ${tab === 'play' ? 'Minha jogada' : 'Painel'})`, vp);
+        await shot(page, `host-${g}-aba-${tab === 'play' ? 'jogada' : 'painel'}-${v}`);
+      }
+      await page.locator('#host-tab-play').click();
+      await sleep(200);
+      r = await page.evaluate(async () => {
+        const pp = document.querySelector('.host-play-pane');
+        pp.scrollTop = 120;
+        const want = pp.scrollTop;
+        document.querySelector('#host-tab-panel').click();
+        await new Promise((ok) => setTimeout(ok, 50));
+        document.querySelector('#host-tab-play').click();
+        await new Promise((ok) => setTimeout(ok, 50));
+        return { pass: Math.abs(pp.scrollTop - want) < 2, detail: `${want} → ${pp.scrollTop}` };
+      });
+      record(`host-${g} ${v}: cada aba guarda a rolagem`, r.pass, r.detail);
+    }
+    // Jogada embutida.
+    await page.locator('.host-play-pane').evaluate((n) => {
+      n.scrollTop = 0;
+    });
+    if (g === 'bingo') {
+      if (isLS(vp)) {
+        r = await checkTogether(page, '.host-play-pane .card', '.host-play-pane .bingo-btn');
+        record(`embutido-bingo ${v}: cartela e BINGO! juntos`, r.pass, r.detail);
+        r = await cellsMin(page, '.host-play-pane');
+        record(`embutido-bingo ${v}: células ≥ 44px`, r.pass, r.detail);
+      }
+      record(`embutido-bingo ${v}: celebração fora da área isolada`, await page.evaluate(() => !document.querySelector('.host-play-pane .bingo-celebrate, .host-play-pane .confetti')));
+    } else if (isLS(vp)) {
+      r = await checkTogether(page, '.host-play-pane .velha-board', '.host-play-pane .match-status');
+      record(`embutido-velha ${v}: tabuleiro e status juntos`, r.pass, r.detail);
+      r = await checkTableCard(page, '.host-play-pane');
+      record(`embutido-velha ${v}: cartão da mesa sem cortes`, r.pass, r.detail);
+    }
+
+    // Tela de jogo do jogador.
+    await sleep(300);
+    await pl.evaluate(() => window.scrollTo(0, 0));
+    if (g === 'bingo') {
+      await pl.waitForSelector('.bingo-player .card', { timeout: 5000 }).catch(() => {});
+      if (isLS(vp)) {
+        r = await checkTogether(pl, '.bingo-player .card', '.bingo-btn');
+        record(`jogador-bingo ${v}: cartela e BINGO! juntos`, r.pass, r.detail);
+        r = await cellsMin(pl, '.bingo-player');
+        record(`jogador-bingo ${v}: células ≥ 44px`, r.pass, r.detail);
+        r = await pl.evaluate(() => {
+          const hgt = document.querySelector('.topbar').getBoundingClientRect().height;
+          return { pass: hgt <= 53.5, detail: `${hgt}px` };
+        });
+        record(`jogador-bingo ${v}: topo ≤ 53px (LS)`, r.pass, r.detail);
+        r = await checkTapTargets(pl, '.topbar');
+        record(`jogador-bingo ${v}: alvos ≥ 44px no topo`, r.pass, r.detail);
+      }
+      await commonChecks(pl, `jogador-bingo ${v}`, vp);
+      // Girar no meio da partida (FR-014): nada é reconstruído.
+      if (v === '360x740') {
+        const before = await pl.evaluate(() => {
+          window.__e2eCard = document.querySelector('.bingo-player .card');
+          return document.querySelectorAll('.bingo-player .card .cell.marked, .bingo-player .card .cell[aria-pressed="true"]').length;
+        });
+        await pl.setViewportSize({ width: 740, height: 360 });
+        await sleep(400);
+        r = await checkTogether(pl, '.bingo-player .card', '.bingo-btn');
+        const same = await pl.evaluate((n) => ({ same: window.__e2eCard === document.querySelector('.bingo-player .card'), marked: document.querySelectorAll('.bingo-player .card .cell.marked, .bingo-player .card .cell[aria-pressed="true"]').length, n }), before);
+        record(`jogador-bingo girado 360x740→740x360: mesma cartela e marcações`, same.same && same.marked === same.n, JSON.stringify(same));
+        record(`jogador-bingo girado 740x360: cartela e BINGO! juntos`, r.pass, r.detail);
+        await shot(pl, 'jogador-bingo-girado-740x360');
+        await pl.setViewportSize(vp);
+        await sleep(200);
+      }
+    } else {
+      await pl.waitForSelector('.match-ui', { timeout: 5000 }).catch(() => {});
+      await sleep(400);
+      if (isLS(vp)) {
+        r = await checkTogether(pl, '.velha-board', '.match-status');
+        record(`jogador-velha ${v}: tabuleiro e status juntos`, r.pass, r.detail);
+        r = await checkTableCard(pl, '.match-ui');
+        record(`jogador-velha ${v}: cartão da mesa sem cortes`, r.pass, r.detail);
+      }
+      await commonChecks(pl, `jogador-velha ${v}`, vp);
+    }
+    await shot(pl, `jogador-${g}-${v}`);
+    if (isLS(vp)) {
+      await page.evaluate(async () => {
+        const m = await import('/js/ui.js');
+        m.toast('Aviso de teste', 'info', 4000);
+      });
+      await sleep(300);
+      r = await page.evaluate(() => {
+        const t = document.querySelector('.toasts').getBoundingClientRect();
+        const head = document.querySelector('.host-game-head') || document.querySelector('.topbar');
+        return { pass: t.top < innerHeight / 2 && t.right >= innerWidth - 40 && t.top >= head.getBoundingClientRect().bottom - 1, detail: `${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}px` };
+      });
+      record(`aviso ${g} ${v}: canto superior direito, abaixo das barras (LS)`, r.pass, r.detail);
+    }
+    // Parar de jogar e encerrar o jogo → lobby com rolagem normal.
+    await page.locator('.gamebar button', { hasText: /Jogando/ }).or(page.locator('.gamebar button[aria-label^="Jogando"]')).first().click();
+    await page.locator('.confirm-actions button').last().click();
+    await sleep(300);
+    await endAnyGame(page);
+    record(`host ${v}: lobby sem in-game e com rolagem (${g})`, await page.evaluate(() => !document.body.classList.contains('in-game') && getComputedStyle(document.body).overflow !== 'hidden'));
+  }
+}
+
+// ---------- leitor de QR ----------
+
+async function qrFlow(browser, base, vp) {
+  const label = `leitor-qr ${vpName(vp)}`;
+  const { context, page } = await newPage(browser, base, label, vp);
+  try {
+    await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+    // No navegador o botão só aparece com câmera: abre o leitor pelo módulo.
+    const ok = await page.evaluate(async () => {
+      try {
+        const m = await import('/js/qr-scanner.js');
+        m.openScanner({ accept: () => false });
+        return true;
+      } catch (e) {
+        return String(e);
+      }
+    });
+    await page.waitForSelector('.qr-scanner', { timeout: 3000 }).catch(() => {});
+    await sleep(500);
+    if (!(await page.locator('.qr-scanner').count())) {
+      record(`${label}: abriu`, false, String(ok));
+      return;
+    }
+    let r = await checkVisibleWithoutScroll(page, '.qr-cancel');
+    record(`${label}: Cancelar visível`, r.pass, r.detail);
+    if (isLS(vp)) {
+      r = await page.evaluate(() => {
+        const b = document.querySelector('.qr-bottom').getBoundingClientRect();
+        return { pass: b.left > innerWidth / 2 && b.height > innerHeight * 0.9, detail: `${Math.round(b.left)} ${Math.round(b.width)}×${Math.round(b.height)}` };
+      });
+      record(`${label}: painel lateral (LS)`, r.pass, r.detail);
+    }
+    await shot(page, `leitor-qr-${vpName(vp)}`);
+  } finally {
+    await context.close();
+  }
+}
+
+// ---------- execução ----------
+
+/** Suítes que rodam uma vez só (viewport próprio). */
+const ONCE = new Set(['catalog', 'history', 'rotation']);
+
+async function main() {
+  const watchdog = setTimeout(() => {
+    console.error(`TEMPO ESGOTADO (${GLOBAL_TIMEOUT_MS / 1000} s)`);
+    process.exit(2);
+  }, GLOBAL_TIMEOUT_MS);
+  mkdirSync(OUT, { recursive: true });
+  const { chromium } = await loadPlaywright();
+  let server = null;
+  let browser = null;
+  let code = 0;
+  try {
+    const given = arg('base');
+    if (given) server = { base: String(given).replace(/\/$/, ''), stop() {} };
+    else server = await startServer(GLOBAL_TIMEOUT_MS + 5000);
+    console.log(`Host: ${server.base}`);
+    try {
+      browser = await chromium.launch({ headless: true });
+    } catch (err) {
+      console.error(`Não foi possível abrir o Chromium: ${err.message}\nInstale com: npx playwright-core install chromium`);
+      return 2;
+    }
+    browser._e2eChromium = chromium;
+    for (const suite of SUITES) {
+      if (!only.has(suite)) continue;
+      const list = ONCE.has(suite) ? [null] : viewports;
+      for (const vp of list) {
+        try {
+          await suites[suite](browser, server.base, vp);
+        } catch (err) {
+          record(`${suite}${vp ? ` ${vpName(vp)}` : ''}: execução`, false, err.message.split('\n')[0]);
+        }
+      }
+    }
+    record('sem erros de página', !pageErrors.length, pageErrors.slice(0, 5).join(' | '));
+    const failed = results.filter((r) => !r.pass);
+    writeFileSync(join(OUT, 'results.json'), JSON.stringify({ base: server.base, viewports, results, pageErrors }, null, 2) + '\n');
+    console.log(`\n${results.length - failed.length} OK, ${failed.length} FAIL · capturas em ${OUT}`);
+    if (failed.length) console.log(`Falhas:\n${failed.map((f) => `  - ${f.name}${f.detail ? ` — ${f.detail}` : ''}`).join('\n')}`);
+    code = failed.length ? 1 : 0;
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : err);
+    code = 2;
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    if (server) server.stop();
+    clearTimeout(watchdog);
+  }
+  return code;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().then((code) => process.exit(code));
+}
