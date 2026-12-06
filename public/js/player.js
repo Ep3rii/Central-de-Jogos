@@ -1,5 +1,5 @@
 // Aplicativo do jogador: entrada com apelido, lobby e jogo ativo.
-import { h, clear, fill, toast, setStatus, vibrate, avatar } from './ui.js';
+import { h, clear, fill, toast, setStatus, vibrate, avatar, confirmDialog } from './ui.js';
 import { icon, mascot } from './icons.js';
 import { post, getInfo, connect } from './net.js';
 import { createGameSlot } from './games.js';
@@ -7,11 +7,11 @@ import { createGameSlot } from './games.js';
 const app = document.getElementById('app');
 const topbar = document.getElementById('topbar');
 const meName = document.getElementById('me-name');
-const PID = 'cj.pid';
-const NAME = 'cj.name';
+const PID = 'juntaai.pid';
+const NAME = 'juntaai.name';
 
 // Modo app (?app=1): a página foi aberta pela central do app Android.
-const APP_FLAG = 'cj.app';
+const APP_FLAG = 'juntaai.app';
 const CENTRAL_URL = 'http://localhost/';
 const params = new URLSearchParams(location.search);
 if (params.get('app') === '1') sessionStorage.setItem(APP_FLAG, '1');
@@ -261,13 +261,13 @@ function onMessage(msg) {
 
 const centralBtn = document.getElementById('central');
 centralBtn.hidden = !appMode;
-centralBtn.addEventListener('click', () => {
-  if (pid && !confirm('Sair da sala e voltar para a central?')) return;
+centralBtn.addEventListener('click', async () => {
+  if (pid && !(await confirmDialog('Sair da sala?', 'Você volta para a central.', { confirmLabel: 'Sair', danger: true }))) return;
   leaveRoom(true);
 });
 
-document.getElementById('leave').addEventListener('click', () => {
-  if (!confirm('Sair da sala?')) return;
+document.getElementById('leave').addEventListener('click', async () => {
+  if (!(await confirmDialog('Sair da sala?', '', { confirmLabel: 'Sair', danger: true }))) return;
   leaveRoom(true);
 });
 
@@ -275,22 +275,26 @@ document.getElementById('leave').addEventListener('click', () => {
 
 // Uma entrada extra no histórico faz o "voltar" (botão do Android ou do navegador) cair aqui em vez
 // de sair da página direto: perguntamos antes e, se confirmar, saímos da sala de verdade.
-const BACK_GUARD = { cjGuard: true };
+const BACK_GUARD = { juntaaiGuard: true };
 function armBackGuard() {
-  if (!history.state || !history.state.cjGuard) history.pushState(BACK_GUARD, '');
+  if (!history.state || !history.state.juntaaiGuard) history.pushState(BACK_GUARD, '');
 }
-window.addEventListener('popstate', () => {
+let backAsk = null; // pergunta "Sair da sala?" aberta pelo voltar
+window.addEventListener('popstate', async () => {
   if (!pid) {
     // Fora de uma sala: o "voltar" segue normal (no app, volta para a central).
     if (appMode) location.replace(CENTRAL_URL);
     else history.back();
     return;
   }
-  if (confirm('Sair da sala? O host deixará de ver você como jogador.')) {
-    leaveRoom(true);
-  } else {
-    armBackGuard();
-  }
+  // Rearma já: um segundo "voltar" com a pergunta aberta cai aqui de novo (e cancela) em vez de sair da página.
+  armBackGuard();
+  if (backAsk) return backAsk.dismiss();
+  // Esc, tocar fora e o X também cancelam; um modal aberto por baixo fica como estava.
+  backAsk = confirmDialog('Sair da sala?', 'O host deixará de ver você como jogador.', { confirmLabel: 'Sair', danger: true });
+  const ok = await backAsk;
+  backAsk = null;
+  if (ok) leaveRoom(true);
 });
 armBackGuard();
 

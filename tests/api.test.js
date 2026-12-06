@@ -89,7 +89,7 @@ test('/api/room é público, com CORS e sem a chave de host', async (t) => {
   assert.equal(out.status, 200);
   assert.equal(out.headers['Access-Control-Allow-Origin'], '*');
   let room = parse(out);
-  assert.equal(room.app, 'central-de-jogos');
+  assert.equal(room.app, 'juntaai');
   assert.equal(room.roomName, 'Sala Teste');
   assert.equal(room.game, null);
   assert.equal(room.players, 0);

@@ -93,7 +93,7 @@ export function vibrate(pattern) {
   }
 }
 
-const VOICE_KEY = 'cj.voice';
+const VOICE_KEY = 'juntaai.voice';
 export function voiceEnabled() {
   return localStorage.getItem(VOICE_KEY) !== 'off' && 'speechSynthesis' in window;
 }
@@ -186,4 +186,26 @@ export function modal(title, content, { onClose } = {}) {
   document.addEventListener('keydown', onKey);
   document.body.append(overlay);
   return close;
+}
+
+/**
+ * Confirmação da marca no lugar do confirm() nativo (no Android, um diálogo branco do sistema).
+ *   if (!(await confirmDialog('Fechar a sala?', 'Os jogadores serão desconectados.', { confirmLabel: 'Fechar sala', danger: true }))) return;
+ * Resolve true só no botão de confirmar; Esc, voltar do Android, tocar fora, o X e "Cancelar" resolvem false.
+ * A promessa traz `dismiss()` para fechar por código (equivale a cancelar).
+ */
+export function confirmDialog(title, body = '', { confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false } = {}) {
+  let close = () => {};
+  const promise = new Promise((resolve) => {
+    let result = false;
+    const yes = h(danger ? 'button.danger' : 'button.primary', { type: 'button', onclick: () => ((result = true), close()) }, confirmLabel);
+    const no = h('button', { type: 'button', onclick: () => close() }, cancelLabel);
+    close = modal(title, h('div.confirm', null, body ? h('p.confirm-body', null, body) : null, h('div.confirm-actions', null, no, yes)), {
+      onClose: () => resolve(result),
+    });
+    // Foco no "Cancelar": Enter por engano não executa a ação destrutiva.
+    no.focus({ preventScroll: true });
+  });
+  promise.dismiss = () => close();
+  return promise;
 }

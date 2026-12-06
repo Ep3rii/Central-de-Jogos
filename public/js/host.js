@@ -1,17 +1,18 @@
 // Painel do host: convite (QR), jogadores, catálogo e jogo ativo.
 import { icon, mascot, gameArt } from './icons.js';
-import { h, clear, fill, add, toast, setStatus, modal, speak, keepAwake, vibrate, voiceEnabled, setVoiceEnabled, avatar } from './ui.js';
+import { h, clear, fill, add, toast, setStatus, modal, speak, keepAwake, vibrate, voiceEnabled, setVoiceEnabled, avatar, confirmDialog } from './ui.js';
 import { post, getInfo, connect, setTransport } from './net.js';
 import { createGameSlot } from './games.js';
 import { qrSvg } from '../core/api.js';
 import { isNative, getAppPlugin, listen, defaultRoomName, savedName } from './platform.js';
 import { createHostPlayer } from './host-player.js';
+import { pickerField } from './picker.js';
 import { startNativeHost, stopNativeHost } from './native-host.js';
 
 const app = document.getElementById('app');
-const KEY_STORE = 'cj.hostKey';
-const URL_STORE = 'cj.joinUrl';
-const IP_STORE = 'cj.manualIp';
+const KEY_STORE = 'juntaai.hostKey';
+const URL_STORE = 'juntaai.joinUrl';
+const IP_STORE = 'juntaai.manualIp';
 
 const params = new URLSearchParams(location.search);
 let key = params.get('key') || sessionStorage.getItem(KEY_STORE) || '';
@@ -112,9 +113,9 @@ function syncPlay(playing) {
   playBtnLobby.classList.toggle('primary', !playing);
 }
 
-function togglePlay() {
+async function togglePlay() {
   if (hostPlayer.playing) {
-    if (!confirm('Parar de jogar? Você sai da sala como jogador (o painel do host continua).')) return;
+    if (!(await confirmDialog('Parar de jogar?', 'Você sai da sala como jogador; o painel do host continua.', { confirmLabel: 'Parar de jogar' }))) return;
     hostPlayer.leave();
     return;
   }
@@ -162,7 +163,7 @@ function action(scope, type, payload) {
 }
 
 async function endGame() {
-  if (!confirm('Encerrar o jogo atual e voltar ao lobby?')) return;
+  if (!(await confirmDialog('Encerrar o jogo?', 'O jogo atual termina e todos voltam ao lobby.', { confirmLabel: 'Encerrar jogo', danger: true }))) return;
   try {
     await action('lobby', 'endGame');
   } catch (err) {
@@ -171,7 +172,7 @@ async function endGame() {
 }
 
 async function kick(player) {
-  if (!confirm(`Remover ${player.name} da sala?`)) return;
+  if (!(await confirmDialog(`Remover ${player.name}?`, `${player.name} sai da sala.`, { confirmLabel: 'Remover', danger: true }))) return;
   try {
     await action('lobby', 'kick', { playerId: player.id });
     toast(`${player.name} foi removido.`);
@@ -207,6 +208,9 @@ function currentJoinUrl() {
 function hostLink(url) {
   return url ? `${url}host?key=${encodeURIComponent(info.hostKey || key)}` : null;
 }
+
+/** Lembra se "Outros endereços e opções" estava aberto entre redesenhos do convite. */
+let inviteMoreOpen = false;
 
 function inviteContent() {
   const url = currentJoinUrl();
@@ -245,20 +249,28 @@ function inviteContent() {
   });
   const details = h(
     'details.more',
-    { open: !url },
+    {
+      // Trocar o endereço redesenha o convite: mantém a seção aberta para quem acabou de usá-la.
+      open: !url || inviteMoreOpen,
+      ontoggle: (e) => {
+        inviteMoreOpen = e.currentTarget.open;
+      },
+    },
     h('summary', null, 'Outros endereços e opções'),
     info.urls.length > 1
-      ? h(
-          'label.field',
-          null,
-          h('span', null, 'Endereço anunciado'),
+      ? pickerField(
+          'Endereço anunciado',
           h(
             'select',
             {
               onchange: (e) => {
+                const wrap = e.target.closest('.invite') || invitePanel;
                 localStorage.setItem(URL_STORE, e.target.value);
                 localStorage.removeItem(IP_STORE);
                 refreshInvite();
+                // O convite é redesenhado: devolve o foco ao seletor novo (contrato do picker).
+                const t = wrap.querySelector('.picker-trigger');
+                if (t) t.focus({ preventScroll: true });
               },
             },
             info.urls.map((u) => h('option', { value: u, selected: u === url }, u))
@@ -380,17 +392,9 @@ function renderCatalog() {
   );
 }
 
-/** Seletor com rótulo e, se as opções tiverem `description`, a explicação da escolhida logo abaixo. */
+/** Seletor da marca (picker.js) com rótulo e, se as opções tiverem `description`, a explicação da escolhida logo abaixo. */
 export function selectField(label, select, choices) {
-  const hint = h('span.field-hint', { 'aria-live': 'polite' });
-  const sync = () => {
-    const c = choices.find((x) => String(x.value) === select.value);
-    hint.textContent = c && c.description ? c.description : '';
-    hint.hidden = !hint.textContent;
-  };
-  select.addEventListener('change', sync);
-  sync();
-  return h('label.field', null, h('span', null, label), select, hint);
+  return pickerField(label, select, choices);
 }
 
 function optionField(spec) {
@@ -576,10 +580,17 @@ async function boot() {
 // ---------- app Android: sala neste aparelho ----------
 
 let closing = false;
+let closeAsk = null; // pergunta "Fechar a sala?" aberta
 
 async function closeRoom(ask = true) {
   if (closing) return;
-  if (ask && !confirm('Fechar a sala? Os jogadores serão desconectados.')) return;
+  if (ask) {
+    if (closeAsk) return closeAsk.dismiss(); // voltar de novo com a pergunta aberta: cancela
+    closeAsk = confirmDialog('Fechar a sala?', 'Os jogadores serão desconectados.', { confirmLabel: 'Fechar sala', danger: true });
+    const ok = await closeAsk;
+    closeAsk = null;
+    if (!ok || closing) return;
+  }
   closing = true;
   if (conn) conn.close();
   conn = null;

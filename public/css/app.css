@@ -326,11 +326,43 @@ label.check {
   cursor: pointer;
 }
 
+/* Caixa de marcação da marca: a nativa do Android aparece cinza quando desmarcada. */
 label.check input {
-  width: 22px;
-  height: 22px;
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
   min-height: 0;
-  accent-color: var(--accent);
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg-2) center / 16px 16px no-repeat;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+label.check input:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141b2d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+label.check input:focus-visible {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+label.check input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  label.check input {
+    transition: none;
+  }
 }
 
 .row {
@@ -563,6 +595,24 @@ details.more summary {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+/* confirmação da marca (ui.js confirmDialog) */
+.confirm-body {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-actions button {
+  flex: 1 1 120px;
+  min-height: var(--tap);
 }
 
 /* ---------- toasts ---------- */
@@ -1529,4 +1579,281 @@ body:has(.action-bar) .toasts {
   .host-tabs .tab .ic {
     display: none;
   }
+}
+
+/* ---------- seletor da marca (picker.js): substitui a lista nativa do <select> ---------- */
+/* O <select> real fica oculto (fonte da verdade do valor); o botão e a lista seguem a identidade 004. */
+select.picker-native {
+  display: none;
+}
+
+label.field > span.picker,
+.picker {
+  display: block;
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.picker-trigger {
+  /* O rótulo da opção não aumenta a largura mínima do campo (ex.: em grids a 320px). */
+  contain: inline-size;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 44px 0 14px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 1rem;
+  text-align: left;
+  color: var(--text);
+  background-color: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23ffc24a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 14px 9px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.picker-trigger:hover:not(:disabled),
+.picker-trigger[aria-expanded='true'] {
+  border-color: var(--orange);
+}
+
+.picker-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.picker-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Folha inferior no celular; cartão central a partir de 720px. */
+.modal-overlay.picker-overlay {
+  place-items: end stretch;
+  grid-template-columns: minmax(0, 1fr); /* rótulos longos não alargam a folha */
+  padding: 0;
+  z-index: 60; /* acima dos modais de ui.js */
+}
+
+.picker-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-height: 80vh;
+  max-height: 80dvh;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--shadow);
+  padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
+  animation: picker-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.picker-grip {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 5px;
+  margin: 4px auto 8px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.picker-title {
+  margin: 0 12px 8px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  line-height: 1.35;
+  padding-bottom: 2px;
+  flex: none;
+  color: var(--cream);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.picker-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.picker-option + .picker-option {
+  margin-top: 2px;
+}
+
+.picker-option:hover,
+.picker-option:focus {
+  background: rgba(244, 241, 234, 0.07);
+  outline: none;
+}
+
+.picker-option:focus-visible {
+  outline: 3px solid rgba(255, 194, 74, 0.7);
+  outline-offset: -3px;
+}
+
+.picker-option[aria-selected='true'] {
+  background: rgba(255, 106, 61, 0.16);
+  color: var(--cream);
+}
+
+.picker-option[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.picker-option-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-option-desc {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.picker-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: var(--orange);
+  visibility: hidden;
+}
+
+.picker-check .ic {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+.picker-option[aria-selected='true'] .picker-check {
+  visibility: visible;
+}
+
+.picker-overlay.closing {
+  animation: picker-fade-out 0.18s ease forwards;
+}
+
+.picker-overlay.closing .picker-sheet {
+  animation: picker-down 0.18s ease forwards;
+}
+
+@media (min-width: 720px) {
+  .modal-overlay.picker-overlay {
+    place-items: center;
+    padding: 24px;
+  }
+
+  .picker-sheet {
+    width: min(420px, 100%);
+    max-height: 70vh;
+    border-bottom: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 12px 8px;
+    animation: picker-pop 0.18s ease;
+  }
+
+  .picker-grip {
+    display: none;
+  }
+
+  .picker-title {
+    margin-top: 4px;
+  }
+
+  .picker-overlay.closing .picker-sheet {
+    animation: picker-pop-out 0.18s ease forwards;
+  }
+}
+
+@keyframes picker-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes picker-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes picker-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes picker-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes picker-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker-sheet,
+  .picker-overlay.closing,
+  .picker-overlay.closing .picker-sheet {
+    animation: none;
+  }
+}
+
+/* Lista do seletor fechando: não aceita mais toques. */
+.picker-overlay.closing {
+  pointer-events: none;
 }

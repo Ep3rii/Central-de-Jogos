@@ -1,5 +1,7 @@
 # Feature Specification: Aplicativo Android 100% mobile
 
+> Produto renomeado para JuntaAí na v3.0.0; o texto abaixo mantém o nome da época.
+
 **Feature Branch**: `002-app-android`
 
 **Created**: 2026-12-05

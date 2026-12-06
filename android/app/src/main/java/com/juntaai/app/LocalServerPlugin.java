@@ -53,18 +53,18 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 /**
- * Native LAN server for the JuntaAí host (formerly "Central de Jogos").
+ * Native LAN server for the JuntaAí host.
  *
  * Implements specs/002-app-android/contracts/native-bridge.md: a minimal HTTP/1.1 server whose
  * /api/* requests are forwarded to JavaScript ("request" event) and answered via respond /
  * openStream / streamWrite / streamClose; everything else is served from the APK's public/ assets.
- * Also announces / discovers rooms with NSD (_centraljogos._tcp).
+ * Also announces / discovers rooms with NSD (_juntaai._tcp).
  */
 @CapacitorPlugin(name = "LocalServer")
 public class LocalServerPlugin extends Plugin {
 
     private static final String TAG = "LocalServer";
-    private static final String SERVICE_TYPE = "_centraljogos._tcp";
+    private static final String SERVICE_TYPE = "_juntaai._tcp";
     private static final int MAX_HEADER_BYTES = 16 * 1024;
     private static final int MAX_BODY_BYTES = 16 * 1024;
     private static final int READ_TIMEOUT_MS = 30_000;
@@ -1311,7 +1311,7 @@ public class LocalServerPlugin extends Plugin {
                 WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                 if (wm == null) return;
                 int mode = Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
-                wifiLock = wm.createWifiLock(mode, "CentralDeJogos:server");
+                wifiLock = wm.createWifiLock(mode, "JuntaAi:server");
                 wifiLock.setReferenceCounted(false);
             }
             if (!wifiLock.isHeld()) wifiLock.acquire();
@@ -1331,7 +1331,7 @@ public class LocalServerPlugin extends Plugin {
             if (wakeLock == null) {
                 PowerManager pm = (PowerManager) getContext().getApplicationContext().getSystemService(Context.POWER_SERVICE);
                 if (pm == null) return;
-                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CentralDeJogos:host");
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JuntaAi:host");
                 wakeLock.setReferenceCounted(false);
             }
             if (!wakeLock.isHeld()) wakeLock.acquire();
@@ -1351,7 +1351,7 @@ public class LocalServerPlugin extends Plugin {
             if (multicastLock == null) {
                 WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                 if (wm == null) return;
-                multicastLock = wm.createMulticastLock("CentralDeJogos:discovery");
+                multicastLock = wm.createMulticastLock("JuntaAi:discovery");
                 multicastLock.setReferenceCounted(false);
             }
             if (!multicastLock.isHeld()) multicastLock.acquire();

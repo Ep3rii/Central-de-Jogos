@@ -13,14 +13,14 @@ O plugin cuida **apenas** de rede; toda a lógica da sala roda em JavaScript na 
 
 | Método | Entrada | Saída | Descrição |
 |--------|---------|-------|-----------|
-| `start` | `{port?:number=8080, serviceName:string}` | `{port:number, addresses:string[], needsLocalNetwork:boolean}` | Abre `ServerSocket` em `0.0.0.0` (tenta `port`…`port+9`), registra NSD `_centraljogos._tcp` com `serviceName` (cortado em 63 bytes UTF-8, limite do rótulo DNS-SD, sem partir caracteres; a notificação e o `roomName` usam o nome inteiro), adquire WifiLock + WakeLock parcial, mantém a tela acesa (com o app em primeiro plano) e inicia o serviço em primeiro plano da sala (ver "Sala em segundo plano"). `needsLocalNetwork: true` no Android 17+ quando `ACCESS_LOCAL_NETWORK` não foi concedida (a sala abre, mas outros aparelhos não a encontram/alcançam). Chamar de novo com o servidor ativo reinicia (o serviço e a notificação continuam). |
+| `start` | `{port?:number=8080, serviceName:string}` | `{port:number, addresses:string[], needsLocalNetwork:boolean}` | Abre `ServerSocket` em `0.0.0.0` (tenta `port`…`port+9`), registra NSD `_juntaai._tcp` com `serviceName` (cortado em 63 bytes UTF-8, limite do rótulo DNS-SD, sem partir caracteres; a notificação e o `roomName` usam o nome inteiro), adquire WifiLock + WakeLock parcial, mantém a tela acesa (com o app em primeiro plano) e inicia o serviço em primeiro plano da sala (ver "Sala em segundo plano"). `needsLocalNetwork: true` no Android 17+ quando `ACCESS_LOCAL_NETWORK` não foi concedida (a sala abre, mas outros aparelhos não a encontram/alcançam). Chamar de novo com o servidor ativo reinicia (o serviço e a notificação continuam). |
 | `stop` | — | — | Fecha o servidor, todas as conexões e o anúncio NSD; libera locks; para o serviço em primeiro plano (a notificação some). |
 | `getAddresses` | — | `{addresses:string[]}` | IPv4 não-loopback, preferindo `wlan*`, `ap*`, `swlan*`, `192.168.*`. |
 | `respond` | `{id, status, headers?:{[k]:string}, body?:string}` | — | Responde a um `request`. Corpo em UTF‑8; `Content-Length` calculado pelo plugin; `Connection: close`. |
 | `openStream` | `{id}` | — | Responde `200` com `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store` e mantém a conexão. |
 | `streamWrite` | `{id, data:string}` | — | Escreve `data` bruto (o JS já formata `data: …\n\n`). Rejeita se a conexão fechou. |
 | `streamClose` | `{id}` | — | Encerra o fluxo. |
-| `startDiscovery` | — | — | Inicia descoberta NSD de `_centraljogos._tcp` (adquire MulticastLock). No Android 17+ rejeita se `ACCESS_LOCAL_NETWORK` não foi concedida. |
+| `startDiscovery` | — | — | Inicia descoberta NSD de `_juntaai._tcp` (adquire MulticastLock). No Android 17+ rejeita se `ACCESS_LOCAL_NETWORK` não foi concedida. |
 | `stopDiscovery` | — | — | Para a descoberta. |
 
 ## Eventos (`addListener`)
@@ -34,8 +34,9 @@ O plugin cuida **apenas** de rede; toda a lógica da sala roda em JavaScript na 
 | `discoveryFailed` | `{errorCode:number}` | O Android recusou iniciar a descoberta (`onStartDiscoveryFailed`); a busca não está ativa e o MulticastLock foi liberado. |
 | `closeRequested` | `{}` | O usuário tocou em **"Fechar sala"** na notificação (ou removeu o app dos recentes). O JS deve fechar a sala (avisar os jogadores) e chamar `stop`. Se ninguém ouve o evento, ou se o servidor continua aberto 5 s depois, o plugin para o servidor sozinho. |
 
-O tipo NSD é passado ao `NsdManager` como `"_centraljogos._tcp"` (sem ponto final); o Android
-acrescenta o domínio `local.` no anúncio.
+O tipo NSD é passado ao `NsdManager` como `"_juntaai._tcp"` (sem ponto final); o Android
+acrescenta o domínio `local.` no anúncio. Até a v2.x o tipo era `_centraljogos._tcp`: aparelhos
+com a v3.0.0 e com versões anteriores não se encontram.
 
 ## Regras do servidor nativo
 
@@ -76,7 +77,7 @@ painel fora da tela (botão início, tela apagada, outro app aberto).
 - Android 13+: `POST_NOTIFICATIONS` é pedida em execução na primeira sala do processo. Negada, o
   serviço funciona igual (só a notificação não aparece na gaveta).
 - Enquanto a sala está aberta o plugin segura WifiLock **e** WakeLock parcial
-  (`CentralDeJogos:host`) e define `setRendererPriorityPolicy(RENDERER_PRIORITY_IMPORTANT, false)`
+  (`JuntaAi:host`) e define `setRendererPriorityPolicy(RENDERER_PRIORITY_IMPORTANT, false)`
   na WebView (o renderizador não perde prioridade quando a WebView fica oculta).
 - O Capacitor não pausa a WebView (`onPause`/`pauseTimers`), mas o Chromium trata a página como
   oculta quando a Activity para e, cerca de 1 min depois, congela os timers (sorteio automático e

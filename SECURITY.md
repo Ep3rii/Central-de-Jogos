@@ -2,8 +2,8 @@
 
 ## Modelo de uso
 
-A Central de Jogos (app Android e host Node.js) foi feita para **redes locais de confiança**
-(casa, sala de aula, evento), sem internet. Ela usa HTTP sem criptografia e não tem contas de
+O JuntaAí (app Android e host Node.js) foi feito para **redes locais de confiança**
+(casa, sala de aula, evento), sem internet. Ele usa HTTP sem criptografia e não tem contas de
 usuário.
 
 - No app, o privilégio de host fica na própria tela do painel; outros apps do mesmo celular **não**
@@ -18,7 +18,7 @@ usuário.
 
 Recomendações:
 
-- Não exponha a porta da central à internet (sem redirecionamento de portas no roteador).
+- Não exponha a porta do host à internet (sem redirecionamento de portas no roteador).
 - Prefira o hotspot do aparelho host ou uma rede Wi‑Fi privada.
 - Gere uma chave nova a cada sessão (padrão) ou defina `--key` com um valor difícil de adivinhar.
 

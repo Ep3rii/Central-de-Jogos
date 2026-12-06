@@ -1,5 +1,5 @@
 #!/bin/sh
-# Central de Jogos — exige que PENDENCIAS.md acompanhe todo commit.
+# JuntaAí — exige que PENDENCIAS.md acompanhe todo commit.
 # Ativado por `npm install` (script "prepare") ou: git config core.hooksPath .githooks
 # Emergência: PULAR_PENDENCIAS=1 git commit ...   (registre o motivo no próximo commit)
 

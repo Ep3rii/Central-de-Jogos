@@ -1,5 +1,7 @@
 # Feature Specification: Central de Jogos em rede local + Bingo
 
+> Produto renomeado para JuntaAí na v3.0.0; o texto abaixo mantém o nome da época.
+
 **Feature Branch**: `001-central-jogos-bingo`
 
 **Created**: 2026-12-05

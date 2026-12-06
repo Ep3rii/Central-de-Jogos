@@ -1,10 +1,10 @@
 {
-  "name": "central-de-jogos",
-  "version": "2.2.0",
-  "description": "Central de jogos para celulares em rede local (app Android + host Node.js). Primeiro jogo: Bingo.",
+  "name": "juntaai",
+  "version": "3.0.0",
+  "description": "JuntaAí: jogos em grupo no celular, na rede local e sem internet (app Android + host Node.js).",
   "main": "server/index.js",
   "bin": {
-    "central-de-jogos": "server/index.js"
+    "juntaai": "server/index.js"
   },
   "scripts": {
     "start": "node server/index.js",
@@ -33,7 +33,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Ep3rii/Central-de-Jogos.git"
+    "url": "https://github.com/Ep3rii/JuntaAi.git"
   },
   "overrides": {
     "tar": "^8.0.2"

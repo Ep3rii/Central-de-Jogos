@@ -24,6 +24,13 @@ servidor por **POST JSON**. Todas as respostas JSON têm `Content-Type: applicat
 `200 {"ok":true,"isHost":bool,"joinUrl":string|null,"urls":[string],"hostKey":string|null,"version":string}`
 — `hostKey` só é enviado quando a requisição é de host.
 
+### `GET /api/room`
+Informação pública para a lista de "salas por perto" do app (CORS `Access-Control-Allow-Origin: *`,
+sem dados sensíveis):
+`200 {"ok":true,"app":"juntaai","roomName":string,"game":{"id":string,"name":string,"icon":string}|null,"players":number,"version":string}`.
+Os clientes só aceitam a sala se `app === "juntaai"`; esse valor só muda numa versão MAJOR (na
+v3.0.0 deixou de ser `"central-de-jogos"`, e versões anteriores não se enxergam).
+
 ### `GET /api/qr.svg?text=<url>`
 SVG do QR code (`text` ≤ 512 caracteres). `400` se ausente/grande.
 

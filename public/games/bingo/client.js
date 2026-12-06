@@ -1,6 +1,7 @@
 // Bingo — cliente (host e jogador). Contrato: specs/001-central-jogos-bingo/contracts/game-plugin.md
 import { h, clear, fill, modal, avatar } from '/js/ui.js';
 import { icon } from '/js/icons.js';
+import { enhanceSelect, pickerField } from '/js/picker.js';
 
 const LETTERS = ['B', 'I', 'N', 'G', 'O'];
 const CENTER = 12;
@@ -75,15 +76,7 @@ function celebrate(title, subtitle) {
 
 /** Seletor de padrão com a explicação da opção escolhida abaixo (rótulos curtos cabem em 320 px). */
 function patternField(sel, patterns) {
-  const hint = h('span.field-hint', { 'aria-live': 'polite' });
-  const sync = () => {
-    const p = patterns.find((x) => x.value === sel.value);
-    hint.textContent = p && p.description ? p.description : '';
-    hint.hidden = !hint.textContent;
-  };
-  sel.addEventListener('change', sync);
-  sync();
-  return h('label.field', null, h('span', null, 'Padrão de vitória'), sel, hint);
+  return pickerField('Padrão de vitória', sel, patterns);
 }
 
 export function mount(root, api) {
@@ -107,6 +100,8 @@ function mountHost(root, api) {
     { 'aria-label': 'Sorteio automático' },
     AUTO_CHOICES.map((s) => h('option', { value: s }, s ? `A cada ${s} s` : 'Desligado'))
   );
+  // Seletor da marca no lugar da lista nativa; o <select> oculto segue como fonte da verdade.
+  const autoPicker = enhanceSelect(autoSel, { label: 'Sorteio automático' });
   const newRoundBtn = h('button', { type: 'button' }, icon('refresh'), 'Nova rodada');
   const patternInfo = h('div.pattern-info');
 
@@ -139,7 +134,7 @@ function mountHost(root, api) {
           recent,
           counter,
           drawBtn,
-          h('label.field', { style: { marginTop: '12px' } }, h('span', null, icon('clock'), 'Sorteio automático'), autoSel),
+          h('label.field', { style: { marginTop: '12px' } }, h('span', null, icon('clock'), 'Sorteio automático'), autoPicker.el),
           h('div.row', { style: { marginTop: '12px' } }, patternInfo, h('div', { style: { marginLeft: 'auto' } }, newRoundBtn))
         ),
         winnersPanel
@@ -179,10 +174,6 @@ function mountHost(root, api) {
     const ok = await send('setAuto', { seconds: Number(autoSel.value) });
     // Falhou: volta ao valor do servidor mesmo com o foco ainda no seletor.
     if (ok === null && view) syncAuto(view);
-  });
-  // Atualizações recebidas com o seletor em foco ficam pendentes; aplica ao sair dele.
-  autoSel.addEventListener('blur', () => {
-    if (view) syncAuto(view);
   });
   newRoundBtn.addEventListener('click', () => {
     const submitBtn = h('button.primary.block.big', { type: 'submit' }, 'Começar nova rodada');
@@ -224,7 +215,7 @@ function mountHost(root, api) {
     const exhausted = v.drawn.length >= v.total;
     drawBtn.disabled = finished || exhausted;
     fill(drawBtn, icon(finished ? 'trophy' : 'ball'), finished ? 'Rodada encerrada' : exhausted ? 'Todos os números sorteados' : 'Sortear número');
-    if (document.activeElement !== autoSel) syncAuto(v);
+    syncAuto(v); // o seletor da marca mostra o valor do servidor mesmo com a lista aberta
     autoSel.disabled = finished || exhausted;
     fill(patternInfo, patternPreview(v), h('div', null, h('div.muted.small', null, 'Padrão'), h('strong', null, v.patternLabel)));
 
@@ -287,6 +278,7 @@ function mountHost(root, api) {
       }
     },
     unmount() {
+      autoPicker.destroy();
       document.querySelectorAll('.bingo-celebrate, .confetti').forEach((el) => el.remove());
     },
   };

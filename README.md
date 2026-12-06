@@ -2,9 +2,7 @@
 
 # JuntaAí
 
-> Antes chamado **Central de Jogos** (o repositório e o ID do pacote Android continuam com esse nome).
-
-[![CI](https://github.com/Ep3rii/Central-de-Jogos/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/Central-de-Jogos/actions/workflows/ci.yml)
+[![CI](https://github.com/Ep3rii/JuntaAi/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/JuntaAi/actions/workflows/ci.yml)
 
 Jogos em grupo **pelo celular, na rede local, sem internet**. É um **app Android**: na central você
 escolhe o jogo e toca em **Criar sala** — o próprio celular vira o host. Os outros entram pelo app
@@ -32,9 +30,12 @@ Identidade visual (marca, paleta, tipografia, telas): [`specs/004-identidade-jun
 ## Usar o app (Android 8+)
 
 1. Instale o APK (`app-debug.apk`, veja [Gerar o APK](#gerar-o-apk)) — permita "instalar apps
-   desconhecidos" quando o Android pedir. O app é identificado como **`com.juntaai.app`**. Se você
-   tinha uma versão anterior à 2.2.0 (identificador antigo `com.centraldejogos.app`), desinstale-a:
-   as duas aparecem lado a lado e o nome salvo na antiga não é transferido.
+   desconhecidos" quando o Android pedir. O app é identificado como **`com.juntaai.app`**.
+   **A versão 3.0.0 não conversa com versões anteriores**: aparelhos com versões antigas não
+   encontram as salas novas (nem o contrário), então todos precisam atualizar. Se você tinha uma
+   versão anterior à 2.2.0 (identificador antigo `com.centraldejogos.app`), desinstale-a: as duas
+   aparecem lado a lado e o nome salvo na antiga não é transferido. Ao passar para a 3.0.0, o
+   nome salvo também é pedido de novo.
 2. Abra o app e, no Android 17+, permita **Dispositivos próximos / rede local** — sem isso as salas
    não são encontradas.
 3. **Host**: informe seu nome → escolha o jogo e toque em **Criar sala** (rodapé da central). O painel mostra o QR code e o
@@ -114,7 +115,7 @@ npm test     # núcleo, API e servidor (node --test)
 ```
 
 A CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda os testes e gera o APK de debug
-(artefato `central-de-jogos-debug-apk`) a cada push na `main`. Se o caminho do projeto tiver
+(artefato `juntaai-debug-apk`) a cada push na `main`. Se o caminho do projeto tiver
 caracteres não-ASCII (ex.: `C:\Users\Usuário`), o Android Gradle Plugin exige
 `android.overridePathCheck=true` em `%USERPROFILE%\.gradle\gradle.properties` (fora do repositório).
 

@@ -1,6 +1,9 @@
 <!--
 Sync Impact Report
-- Version: 1.0.0 → 1.1.0 (MINOR): princípio IV esclarecido para o app Android (Capacitor como
+- Version: 1.1.0 → 1.2.0 (MINOR): produto renomeado para JuntaAí (título e menções); nova regra em
+  Restrições Técnicas sobre os identificadores de rede/armazenamento (`_juntaai._tcp`,
+  `app: "juntaai"`, chaves `juntaai.*`), renomeados no app 3.0.0. Princípios inalterados.
+- Earlier: 1.0.0 → 1.1.0 (MINOR): princípio IV esclarecido para o app Android (Capacitor como
   ferramenta de build); núcleo compartilhado em public/core/; Node ≥ 20.
 - Earlier: (template) → 1.0.0
 - Added principles: I. Host Local Autoritativo; II. Mobile-First, Zero Instalação para Jogadores;
@@ -10,7 +13,7 @@ Sync Impact Report
 - Follow-up TODOs: nenhum
 -->
 
-# Central de Jogos — Constituição
+# JuntaAí — Constituição
 
 ## Core Principles
 
@@ -64,6 +67,10 @@ alteração em regra de jogo é aceita sem teste que a cubra.
 - Privilégio de host: requisições vindas do próprio aparelho (loopback) ou com a chave de host
   exibida no console.
 - Idioma da interface: português do Brasil.
+- Identidade: o produto se chama JuntaAí. Identificadores de rede e de armazenamento (tipo NSD
+  `_juntaai._tcp`, campo `app: "juntaai"` em `/api/room`, chaves locais `juntaai.*`) só mudam junto
+  com uma versão MAJOR do app, avisada no README, pois aparelhos com versões diferentes deixam de
+  se encontrar.
 
 ## Fluxo de Desenvolvimento
 
@@ -80,4 +87,4 @@ princípio ou seção; PATCH: esclarecimentos) e revisão dos templates afetados
 devem verificar a conformidade com os princípios acima; complexidade extra deve ser justificada
 na seção "Complexity Tracking" do plano.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+**Version**: 1.2.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-06

@@ -7,7 +7,7 @@ import { mascot } from './icons.js';
 import { post, connect } from './net.js';
 import { createGameSlot } from './games.js';
 
-const PID_STORE = 'cj.hostPlayerPid';
+const PID_STORE = 'juntaai.hostPlayerPid';
 
 /**
  * @param {object} opts

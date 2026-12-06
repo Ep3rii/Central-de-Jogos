@@ -1,5 +1,5 @@
 #!/bin/sh
-# Central de Jogos / JuntaAí — bloqueia dados pessoais ou links privados na mensagem do commit.
+# JuntaAí — bloqueia dados pessoais ou links privados na mensagem do commit.
 # O repositório é público: mensagens de commit ficam visíveis para todos.
 # Emergência: PULAR_MSG_CHECK=1 git commit ...
 

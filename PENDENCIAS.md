@@ -1,10 +1,10 @@
-# Pendências e bugs conhecidos
+# Pendências e bugs conhecidos — JuntaAí
 
 > **Regra do projeto:** este arquivo é atualizado em **todo commit** (o hook `.githooks/pre-commit`
 > bloqueia commits que não o incluam). Ao corrigir algo, mova o item para "Resolvidos" com a data;
 > ao descobrir algo, registre aqui. Sempre acrescente uma linha em [Histórico](#histórico).
 
-**Última atualização:** 2026-12-05 — versão 2.2.0
+**Última atualização:** 2026-12-06 — versão 3.0.0
 
 Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
@@ -27,6 +27,8 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 
 | Data | Item |
 | --- | --- |
+| 2026-12-06 | **JuntaAí 3.0.0 — produto novo:** troca completa de "Central de Jogos" por JuntaAí — textos, documentação, constituição (1.2.0), pacote npm `juntaai`, protocolo de descoberta `_juntaai._tcp`, `app: "juntaai"` em `/api/room`, chaves salvas `juntaai.*`, travas do Android `JuntaAi:*`, cor `juntaai_background`, artefato da CI `juntaai-debug-apk`, repositório `Ep3rii/JuntaAi`. Incompatível com versões anteriores (não se enxergam na rede), por decisão do dono do produto. Pastas das specs 001–003 mantêm o nome, com aviso no topo. |
+| 2026-12-06 | **Seletores na identidade visual:** a lista nativa do Android (janela branca, fonte do sistema) foi trocada pelo seletor próprio `public/js/picker.js` (painel deslizante no celular, cartão no tablet, cores e fontes da marca, teclado e leitor de tela) em todos os seletores; contrato de plugin orienta os jogos novos a usá-lo. Também na identidade: caixas de confirmação (`confirmDialog`, no lugar do `confirm()` branco do Android) e caixa de marcar. Revisão: fechamento do seletor durante a animação, lista órfã ao redesenhar, foco após escolher o endereço, contrato de `/api/room`. |
 | 2026-12-05 | **Identificador do app `com.juntaai.app`** (decisão do dono do produto, v2.2.0): `applicationId`, `namespace`, `appId` do Capacitor, pacote Java (`com.juntaai.app`) e ações da notificação renomeados. Instala como app novo: é preciso desinstalar o antigo (`com.centraldejogos.app`); dados locais não migram. Identificadores internos do protocolo (NSD `_centraljogos._tcp`, `app: "central-de-jogos"`) mantidos para a descoberta entre aparelhos continuar funcionando. |
 | 2026-12-05 | **Verificação da feature 004 (JuntaAí)** — revisão em 4 frentes (código web, Android, licenças/segurança, teste visual no emulador): sem regressões funcionais. Corrigidos 7 achados visuais: rodapé fixo da central cobria o campo "Digitar endereço" com o teclado aberto (agora some enquanto um campo tem foco); avisos por cima do rodapé; margens do cabeçalho anuladas por regra antiga; ícone colado ao texto nos títulos de janelas; aba "Minha jogada" quebrando em 360 px; linha P16 fora da tabela; linha de copyright repetida no OFL da Nunito. |
 | 2026-12-05 | **Segurança do histórico:** um commit da feature 004 trazia o link privado `Claude-Session` na mensagem (só abre com o login do dono; mantido no histórico para não reescrever a `main`). Prevenção: hook `.githooks/commit-msg` bloqueia links de sessão e e-mails pessoais em mensagens de commit; regra no `CLAUDE.md`; branch mesclada apagada e exclusão automática de branches ativada. |
@@ -57,6 +59,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-06 — Versão 3.0.0: JuntaAí como produto novo (renomeação completa, protocolo `_juntaai._tcp`, repositório `JuntaAi`), seletor e confirmações próprios na identidade visual; pré-lançamento `v3.0.0-teste`.
 - 2026-12-05 — Versão 2.2.0: identificador do app `com.juntaai.app` (instala como app novo; desinstalar o antigo); README e spec 004 atualizados; pré-lançamento `v2.2.0-teste`.
 - 2026-12-05 — Versão 2.1.1: correções da verificação da feature 004 (rodapé x teclado, avisos, margens, títulos, abas) e hook `commit-msg` contra dados privados em mensagens; pré-lançamento `v2.1.1-teste`.
 - 2026-12-05 — Versão 2.1.0 (feature 004): o app passa a se chamar **JuntaAí** — mascote e ícone próprios (adaptativo, temático e PNGs), splash, paleta marinho/laranja/amarelo, fontes Fredoka e Nunito vendorizadas (OFL, registradas no `LICENSE`), ícones SVG no lugar de emojis, central com jogo selecionável e rodapé fixo "Criar sala" / "Entrar numa sala · N por perto", QR do host em cartão creme, Bingo nas cores da marca, `icon.svg` opcional por jogo no contrato de plugin e tipo `font/woff2` nos servidores Node e Android — abre P16.

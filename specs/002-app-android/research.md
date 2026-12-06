@@ -1,5 +1,7 @@
 # Research: Aplicativo Android
 
+> Produto renomeado para JuntaAí na v3.0.0; o texto abaixo mantém o nome da época.
+
 ## Decisão 1 — Empacotamento: Capacitor
 
 - **Decisão**: Capacitor 9 (WebView + plugins nativos).
@@ -30,6 +32,6 @@
 
 ## Decisão 4 — Descoberta de salas
 
-- **Decisão**: Android NSD (DNS-SD) com tipo `_centraljogos._tcp.`; detalhes por `GET /api/room`
+- **Decisão**: Android NSD (DNS-SD) com tipo `_centraljogos._tcp.` (v3.0.0: renomeado para `_juntaai._tcp`; ver specs/004-identidade-juntaai/spec.md); detalhes por `GET /api/room`
   (CORS `*`, sem dados sensíveis).
 - **Fallback**: endereço digitado; QR lido pela câmera abre no navegador.

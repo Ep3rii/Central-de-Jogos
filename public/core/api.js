@@ -15,7 +15,7 @@ import { GameError } from './errors.js';
 import defaultGames from './games/index.js';
 import qrcode from './vendor/qrcode.mjs';
 
-export const VERSION = '2.2.0';
+export const VERSION = '3.0.0';
 export const MAX_BODY = 16 * 1024;
 export const HEARTBEAT_MS = 15000;
 /** Sem sinal (ping/ação) do jogador por este tempo => conexão considerada morta. */
@@ -183,7 +183,7 @@ export function createApi(opts = {}) {
           200,
           {
             ok: true,
-            app: 'central-de-jogos',
+            app: 'juntaai',
             roomName: hub.roomName,
             game: hub.active ? { id: hub.active.id, name: hub.active.plugin.meta.name, icon: hub.active.plugin.meta.icon } : null,
             players: lobby.players.length,

@@ -1,5 +1,7 @@
 # Feature Specification: Catálogo de jogos clássicos
 
+> Produto renomeado para JuntaAí na v3.0.0; o texto abaixo mantém o nome da época.
+
 **Feature Branch**: `003-jogos-classicos`
 
 **Created**: 2026-12-05

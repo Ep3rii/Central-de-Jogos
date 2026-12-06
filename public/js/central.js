@@ -185,7 +185,7 @@ async function fetchRoom(entry) {
   try {
     const res = await fetch(`${roomBase(entry)}api/room`, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
     const data = await res.json();
-    if (data && data.ok && data.app === 'central-de-jogos') info = data;
+    if (data && data.ok && data.app === 'juntaai') info = data;
   } catch {
     info = null;
   } finally {
@@ -344,7 +344,7 @@ async function probeAndEnter(base, button) {
   try {
     const res = await fetch(`${base}api/room`, { cache: 'no-store', signal: ctrl.signal });
     const data = await res.json();
-    ok = Boolean(data && data.ok && data.app === 'central-de-jogos');
+    ok = Boolean(data && data.ok && data.app === 'juntaai');
   } catch {
     ok = false;
   } finally {

@@ -1,7 +1,7 @@
-# Central de Jogos — instruções para o Claude
+# JuntaAí — instruções para o Claude
 
-Central de jogos para celulares em rede local (pt-BR). App Android (Capacitor) em que um aparelho
-é o host; jogadores entram pelo app ou pelo navegador. Host desktop opcional em Node.js.
+JuntaAí: jogos em grupo para celulares em rede local (pt-BR). App Android (Capacitor) em que um
+aparelho é o host; jogadores entram pelo app ou pelo navegador. Host desktop opcional em Node.js.
 
 ## Regras obrigatórias
 

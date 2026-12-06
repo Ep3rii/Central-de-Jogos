@@ -75,7 +75,7 @@ export async function listen(plugin, event, cb) {
 }
 
 /** Nome salvo do usuário (central e jogador compartilham a chave quando na mesma origem). */
-export const NAME_KEY = 'cj.name';
+export const NAME_KEY = 'juntaai.name';
 
 export function savedName() {
   try {
