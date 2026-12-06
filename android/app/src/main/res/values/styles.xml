@@ -9,19 +9,19 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
+    <!-- Segue o modo do sistema (DayNight): fundo creme ou marinho por values(-night)/colors.xml.
+         Barras transparentes (EdgeToEdge em MainActivity); a cor dos ícones vem do ThemeBridge. -->
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
         <item name="android:windowBackground">@color/juntaai_background</item>
-        <item name="android:statusBarColor">@color/juntaai_background</item>
-        <item name="android:navigationBarColor">@color/juntaai_background</item>
-        <item name="android:windowLightStatusBar">false</item>
     </style>
 
 
+    <!-- Abertura: cor lisa que segue o modo do sistema (os PNGs splash.png não são usados). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="android:background">@color/juntaai_background</item>
         <item name="windowSplashScreenBackground">@color/juntaai_background</item>
     </style>
 </resources>

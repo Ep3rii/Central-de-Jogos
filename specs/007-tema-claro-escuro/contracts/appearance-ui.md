@@ -30,7 +30,7 @@ antes de `css/app.css` (`theme-boot.js` primeiro); nenhum lê nem escreve o atri
 O `?theme=` é aceito em qualquer das três páginas (o script é o mesmo); só `playerUrl` o gera e só
 `player.js` o remove da barra de endereço.
 
-Ordem de decisão da preferência: `?theme=light|dark` na URL (grava em `juntaai.theme`) ›
+Ordem de decisão da preferência: `?theme=auto|light|dark` na URL (grava em `juntaai.theme`) ›
 `localStorage` › `sessionStorage` › `auto`. Sistema escuro: `window.__juntaaiSystemDark` (se for
 booleano) › `matchMedia('(prefers-color-scheme: dark)').matches` › `false`.
 
@@ -83,8 +83,10 @@ export function onThemeChange(cb) {}              // → função para cancelar
 
 ## URL do jogador
 
-`playerUrl(base, { name, app, theme })` (`public/js/address.js`): acrescenta `theme=light|dark`
-quando a preferência atual não é `auto`. `central-join.js` passa `theme: getPreference()`.
+`playerUrl(base, { name, app, theme })` (`public/js/address.js`): acrescenta `theme=auto|light|dark`
+com a preferência atual, inclusive `auto` (assim a volta ao Automático chega à sala que já guardou
+Claro ou Escuro). `?theme=auto` é aceito e gravado como os outros. `central-join.js` passa
+`theme: getPreference()`.
 `player.js` remove `theme` da barra de endereço junto com `app` e `name`.
 
 ## Controle "Aparência" (`public/js/appearance.js`)
@@ -115,7 +117,7 @@ Onde o botão aparece:
 | Tela | Lugar |
 | --- | --- |
 | Início (`index.html`) | `.central-hero`, na linha do `.net-badge`, alinhado à direita. Não entra em `.home-actions` (continuam só Criar sala e Entrar na sala). |
-| Painel do host (`host.html`) | `.topbar`, antes de `#voice`. |
+| Painel do host (`host.html`) | `.topbar`, antes de `#voice`; também na visão de jogo, em qualquer tamanho (sem outro caminho durante o jogo: em paisagem estreita quem encolhe é o título do jogo). |
 | Tela do jogador (`play.html`) | `.topbar`, antes de `#leave` (visível dentro da sala, inclusive durante o jogo). |
 
 Garantias da 005 continuam: cabeçalhos sem estouro em 320 px e na paisagem baixa (o nome do
@@ -128,7 +130,7 @@ jogador/da sala encurta com reticências antes de empurrar botões), barras fixa
 | `.net-badge` | Fundo `--highlight`, texto `--highlight-ink` (amarelo-sol visível sem rolar). |
 | `.topbar::after`, `.screen-head::after`, `.central-hero::after` | Faixa da marca de 4 px (laranja + amarelo-sol, [theme-tokens.md](./theme-tokens.md)); decorativa, mesma caixa nos dois temas, não aumenta a altura das barras fixas além de 4 px (≤ 25% da altura mantido). |
 | `.avatar` | Classe `.av0` … `.av5` (mesmo hash do nome) com `--avatar-*` e inicial `--avatar-ink`; sem `style` inline de cor. |
-| `.mascot` dentro de `.central-hero`, `.radar`, `.wait-card`, `.match-turn.won` | Sobre um halo (pseudo-elemento ou envoltório `.mascot-halo`, novo) com `--halo-fill` + anel `--halo-ring`. |
+| `.mascot` dentro de `.central-hero`, `.radar`, `.wait-card`, `.host-play-wait`, `.match-turn.won`, `.bingo-celebrate-stack` (celebração do Bingo) e `.hero` (entrada do jogador, chave do host, sala encerrada, erro ao criar a sala): todo mascote | Sobre um halo (pseudo-elemento ou envoltório `.mascot-halo`, novo) com `--halo-fill` + anel `--halo-ring`. |
 | `.app-game[data-color]` | Cor do bloco + `--tint-edge` no claro; selecionado com 3 pistas (006). |
 | `button.primary` / `:disabled` | `--accent`/`--accent-ink`; inativo `--disabled-*`. |
 | `.match-table.my-turn .match-turn`, `.match-turn.won` | Preenchimento `--highlight` + texto `--highlight-ink` + ícone. |

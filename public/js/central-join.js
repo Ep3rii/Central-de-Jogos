@@ -9,6 +9,7 @@ import { icon, gameArt, mascot } from './icons.js';
 import { listen, haptic } from './platform.js';
 import { scannerSupported, openScanner } from './qr-scanner.js';
 import { parseAddress, playerUrl } from './address.js';
+import { getPreference } from './theme.js';
 import { createDiscovery, fetchRoomInfo, roomBase, hostForUrl } from './rooms-discovery.js';
 import { searchStatusText, playerCountText, joinPhase } from './central-nav.js';
 
@@ -72,7 +73,7 @@ export function createJoinView(ctx) {
   }
 
   function enterRoom(base) {
-    location.href = playerUrl(base, { name: ctx.getName(), app: NATIVE });
+    location.href = playerUrl(base, { name: ctx.getName(), app: NATIVE, theme: getPreference() });
   }
 
   function roomCard(r) {
@@ -286,7 +287,7 @@ export function createJoinView(ctx) {
     h('span.radar-ring'),
     h('span.radar-ring'),
     h('span.radar-ring'),
-    mascot('mascot radar-mascot', 'procurando')
+    mascot('mascot radar-mascot', 'procurando', { halo: true })
   );
 
   const searchAgain = h(
@@ -299,7 +300,7 @@ export function createJoinView(ctx) {
   const joinHelp = h(
     'div.join-help',
     { hidden: true },
-    mascot('mascot join-help-mascot'),
+    mascot('mascot join-help-mascot', 'padrao', { halo: true }),
     h('h3', null, 'Nenhuma sala apareceu'),
     h(
       'ul.tips',
@@ -345,7 +346,7 @@ export function createJoinView(ctx) {
         ),
         h(
           'button.primary.block',
-          { type: 'button', id: 'join-this-room', onclick: () => (location.href = playerUrl('/', { name: ctx.getName() })) },
+          { type: 'button', id: 'join-this-room', onclick: () => (location.href = playerUrl('/', { name: ctx.getName(), theme: getPreference() })) },
           icon('enter'),
           'Entrar nesta sala'
         )

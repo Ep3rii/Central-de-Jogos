@@ -9,8 +9,8 @@ ou nas regras de jogo (FR-025). Contratos: [appearance-ui.md](./contracts/appear
 | Campo | Tipo | Regras |
 | --- | --- | --- |
 | `preference` | `'auto' \| 'light' \| 'dark'` | Chave local `juntaai.theme` (prefixo da constituição). Padrão e valor de qualquer leitura ausente, inválida ou desconhecida: `auto` (FR-002). |
-| origem da leitura | URL › `localStorage` › `sessionStorage` › padrão | `?theme=light\|dark` é aceito por qualquer página (o `theme-boot.js` é o mesmo nas três), mas só `playerUrl` o gera, e só `play.html` o remove da barra de endereço; `?theme=auto` ou inválido é ignorado. |
-| escrita | — | Ao tocar numa opção da Aparência (`setPreference`) e ao abrir uma página com `?theme=` válido (na prática, `play.html` vindo de `playerUrl`). Tenta `localStorage`, depois `sessionStorage`; se ambos falham, vale só na página (sem erro). |
+| origem da leitura | URL › `localStorage` › `sessionStorage` › padrão | `?theme=auto\|light\|dark` é aceito por qualquer página (o `theme-boot.js` é o mesmo nas três), mas só `playerUrl` o gera, e só `play.html` o remove da barra de endereço; `auto` também é aceito e gravado, para a volta ao Automático chegar à sala que já guardou Claro ou Escuro; valor inválido ou repetido é ignorado. |
+| escrita | — | Ao tocar numa opção da Aparência (`setPreference`) e ao abrir uma página com `?theme=` válido (na prática, `play.html` vindo de `playerUrl`). Tenta `localStorage`, depois `sessionStorage`; quem recusa a gravação (ex.: cota cheia) tem o valor antigo apagado, se der, para não vencer a leitura seguinte; se ambos falham, vale só na página (sem erro). |
 | escopo | origem (endereço) | Uma por origem do navegador: `http://localhost` no app; `http://<ip>:<porta>` na sala de outro aparelho (que recebe a escolha do app pela URL). |
 
 Nunca é enviada ao host nem aos outros jogadores (FR-004); trocar não gera nenhuma requisição.

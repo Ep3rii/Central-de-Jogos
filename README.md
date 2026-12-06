@@ -74,6 +74,20 @@ sala sem jogadores (host) e enquanto o jogador aguarda o jogo, e **comemorando**
 confirmado, anúncio do vencedor no host e "Você venceu!" na mesa do Jogo da Velha). Com
 "Remover animações" / "reduzir movimento" ligado no aparelho, as poses aparecem paradas.
 
+**Aparência (tema claro e escuro)**: o botão **Aparência** fica no topo do Início (ao lado do selo
+da rede local), no cabeçalho do painel do host e na tela do jogador. Ele abre uma janela com três
+opções: **Automático** (segue o modo claro/escuro do aparelho e muda junto com ele, mesmo com o app
+aberto; é o padrão), **Claro** e **Escuro**. A troca é imediata e não recarrega nada: o nome
+digitado, a sala e a partida continuam. A escolha vale **só para este aparelho** (fica guardada
+nele, também para a próxima abertura) e **não é enviada ao host**: cada jogador da mesma sala pode
+usar um tema diferente. Ao entrar pelo app numa sala de **outro aparelho**, o tema escolhido vai
+junto no endereço (`?theme=light` ou `?theme=dark`; Automático não acrescenta
+nada) e a sala já abre nele; o parâmetro some da barra de endereço logo depois. Quem
+entra só pelo navegador (QR pela câmera) começa em Automático. No Android, a **abertura** do app
+segue o modo do sistema (creme no claro, marinho no escuro) e as **barras do sistema** (status e
+navegação) acompanham o tema do app, inclusive dentro da sala de outro aparelho. No Android 8
+(sem modo escuro do sistema), Automático é o claro.
+
 O botão **voltar** do Android leva de Criar sala / Entrar na sala de volta ao início; no início, ele
 minimiza o app (a sala do host continua aberta). Voltar do painel do host não reabre a tela Criar
 sala. O app funciona em pé e deitado; ao girar, nada do que foi digitado ou escolhido se perde.
@@ -120,6 +134,7 @@ Dica: ligue o **hotspot** do celular host e peça para os jogadores se conectare
 | A sala não aparece na lista | Mesma Wi‑Fi? Redes de visitantes bloqueiam a busca: toque em **Ler QR code**, digite o endereço em **Outras formas de entrar** ou use o hotspot do host. |
 | Nada carrega no app (Android 17+) | Configurações › Apps › JuntaAí › Permissões › permita **Dispositivos próximos**. |
 | Celular não abre o endereço | Confirme a mesma rede. Algumas redes isolam aparelhos: use o hotspot do host. |
+| O app está claro (ou escuro) e eu queria o outro | Toque em **Aparência** e escolha **Claro** ou **Escuro**; em **Automático**, o app segue o modo do aparelho. |
 | Sala caiu com o app em segundo plano | Algumas marcas (ex.: Samsung) encerram apps para economizar bateria: em Configurações › Apps › JuntaAí › Bateria, escolha "Sem restrições". |
 
 ## Gerar o APK
@@ -208,10 +223,12 @@ npm test     # núcleo, API e servidor (node --test)
 
 # E2E de layout (fora do npm test): central, host, jogador e jogos em 9 tamanhos de tela,
 # incluindo celular deitado, e a suíte `polimento` (radar, QR principal, jogo lembrado, poses
-# do mascote); capturas em tests/e2e/out/ (ignorada pelo git)
+# do mascote); capturas em tests/e2e/out/ (ignorada pelo git). As suítes rodam nos dois temas
+# (juntaai.theme = dark e light; --temas escolhe) e a suíte `tema` confere o tema claro/escuro
+# (1º quadro, troca ao vivo, contraste, mesmas caixas nos dois temas, QR, barras do Android)
 npm i --no-save playwright-core        # uma vez; não grava no package.json
 npx playwright-core install chromium   # se faltar o navegador
-node tests/e2e/layout.mjs              # [--only central,app,host] [--vp 360x740,740x360]
+node tests/e2e/layout.mjs              # [--only central,app,host,tema] [--vp 360x740,740x360] [--temas light]
 ```
 
 A CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda os testes e gera o APK de debug
@@ -233,7 +250,8 @@ server/            host Node.js (adaptador do núcleo)
 tests/             testes automatizados
 specs/             especificações (Spec Kit): 001 central + Bingo, 002 app Android,
                    003 jogos clássicos (Jogo da Velha), 004 identidade visual,
-                   005 navegação em etapas e layout
+                   005 navegação em etapas e layout, 006 polimento da central,
+                   007 tema claro e escuro
 ```
 
 ## Pendências e bugs

@@ -8,6 +8,15 @@ import { isNative, getAppPlugin, listen, defaultRoomName, savedName } from './pl
 import { createHostPlayer } from './host-player.js';
 import { pickerField } from './picker.js';
 import { startNativeHost, stopNativeHost } from './native-host.js';
+import { initTheme } from './theme.js';
+import { appearanceButton } from './appearance.js';
+
+// 007: tema da página e botão Aparência na barra, antes da voz.
+initTheme();
+{
+  const voice = document.getElementById('voice');
+  if (voice) voice.before(appearanceButton());
+}
 
 const app = document.getElementById('app');
 const KEY_STORE = 'juntaai.hostKey';
@@ -376,7 +385,7 @@ function openInviteModal() {
 
 /** Lista de jogadores com o botão de remover (lobby e janela "Jogadores" durante o jogo). */
 function playersList(players) {
-  if (!players.length) return h('div.empty.wait-card', null, mascot('mascot', 'esperando'), h('p', { style: { margin: 0 } }, 'Ninguém entrou ainda. Mostre o QR code!'));
+  if (!players.length) return h('div.empty.wait-card', null, mascot('mascot', 'esperando', { halo: true }), h('p', { style: { margin: 0 } }, 'Ninguém entrou ainda. Mostre o QR code!'));
   return h(
     'ul.players',
     null,
@@ -535,7 +544,7 @@ function onMessage(msg) {
       h(
         'div.hero',
         null,
-        mascot(),
+        mascot('mascot', 'padrao', { halo: true }),
         h('h1', null, 'Sala encerrada'),
         h('p.muted', null, 'O servidor da sala foi fechado. Os jogadores foram avisados.'),
         h('button.primary.block', { type: 'button', onclick: () => location.replace('/') }, 'Voltar')
@@ -552,10 +561,10 @@ function showKeyForm(error) {
     h(
       'div.hero',
       null,
-      mascot(),
+      mascot('mascot', 'padrao', { halo: true }),
       h('h1', null, 'Painel do host'),
       h('p.muted', null, 'Este aparelho não é o host. Para controlar a sala daqui, informe a chave de host mostrada no aparelho que está rodando o servidor.'),
-      error ? h('p', { style: { color: 'var(--danger)' } }, error) : null,
+      error ? h('p', { style: { color: 'var(--danger-text)' } }, error) : null,
       h(
         'form.stack',
         {
@@ -703,7 +712,7 @@ async function bootNative() {
       h(
         'div.hero',
         null,
-        mascot(),
+        mascot('mascot', 'padrao', { halo: true }),
         h('h1', null, 'Não foi possível criar a sala'),
         h('p.muted', null, err && err.message ? err.message : 'Erro desconhecido.'),
         h(

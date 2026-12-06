@@ -8,6 +8,11 @@ import { scannerOpen, closeScanner } from './qr-scanner.js';
 import { viewFromState, backAction, commitName, canProceed, MAX_NAME } from './central-nav.js';
 import { createCreateView } from './central-create.js';
 import { createJoinView } from './central-join.js';
+import { initTheme } from './theme.js';
+import { appearanceButton } from './appearance.js';
+
+// 007: tema da página (o theme-boot.js já decidiu antes da 1ª pintura; aqui ligam os ouvintes).
+initTheme();
 
 const NATIVE = isNative();
 const app = document.getElementById('app');
@@ -69,11 +74,12 @@ let editing = false;
 const hero = h(
   'header.central-hero',
   null,
-  h('p.net-badge', null, icon('network'), 'Rede local · sem internet'),
+  // 007: Aparência na linha do selo, à direita (fora de .home-actions, que continua com 2 ações).
+  h('div.hero-badge-row', null, h('p.net-badge', null, icon('network'), 'Rede local · sem internet'), appearanceButton()),
   h(
     'div.hero-top',
     null,
-    mascot('mascot hero-mascot'),
+    mascot('mascot hero-mascot', 'padrao', { halo: true }),
     h('div.hero-text', null, h('h1.wordmark', null, 'Junta', h('span', null, 'Aí')), h('p', null, 'Jogos em grupo no celular, na mesma rede.'))
   ),
   h('div.hero-name', null, greeting, nameField)

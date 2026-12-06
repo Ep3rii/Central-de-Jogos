@@ -97,8 +97,10 @@ em marinho nas três páginas; no Android, `MainActivity` chama
 
 ## Decisão 6 — Escolha do app vai junto ao entrar numa sala de outro aparelho
 
-- **Decision**: `playerUrl(base, { name, app, theme })` acrescenta `theme=light|dark` quando a
-  preferência não é `auto`. O `theme-boot.js` lê o parâmetro (valores válidos), aplica e grava na
+- **Decision**: `playerUrl(base, { name, app, theme })` acrescenta `theme=auto|light|dark` com a
+  preferência atual, inclusive `auto` (sem isso, quem volta ao Automático no app continuaria vendo
+  na sala o Claro ou Escuro guardado antes naquela origem). O `theme-boot.js` lê o parâmetro
+  (valores válidos), aplica e grava na
   origem da sala; `player.js` remove `theme` da barra de endereço junto com `app` e `name`. Sem o
   parâmetro (jogador que leu o QR no navegador), vale a preferência já guardada naquela origem ou
   `auto`.

@@ -120,7 +120,62 @@ export function mount(root, api) {
 A central carrega `style.css` do jogo ao montar e o remove ao desmontar.
 
 O cliente pode usar `h`, `fill`, `modal`… de `/js/ui.js` e os ícones da marca de `/js/icons.js`
-(`icon(nome)`); as cores da marca estão nas variáveis CSS `--navy`, `--orange`, `--sun`, `--cream`.
+(`icon(nome)`); as cores vêm só dos tokens CSS do tema (ver "Cores e tema" abaixo).
+
+### Cores e tema (feature 007)
+
+Contrato completo, com todos os valores e pares de contraste:
+[`specs/007-tema-claro-escuro/contracts/theme-tokens.md`](../../007-tema-claro-escuro/contracts/theme-tokens.md).
+O app tem tema claro e escuro (`<html data-theme="light|dark">`); os tokens ficam em
+`public/css/app.css`, entre `/* tema:início */` e `/* tema:fim */`, com os mesmos nomes nos dois
+temas. Um jogo nunca escolhe o tema: só usa os tokens e fica certo nos dois.
+
+Grupos de tokens:
+
+| Grupo | Tokens | Papel |
+| --- | --- | --- |
+| Constantes de marca | `--navy`, `--orange`, `--sun`, `--cream` | Iguais nos dois temas. Laranja e amarelo-sol **só como preenchimento**. |
+| Superfícies e texto | `--bg`, `--bg-2`, `--card`, `--card-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--topbar-bg`, `--overlay`, `--shadow`, `--focus` | Fundos, cartões, divisórias, texto principal e secundário, foco. |
+| Ações e estados | `--accent`/`--accent-ink`/`--accent-text`, `--highlight`/`--highlight-ink`/`--highlight-text`/`--highlight-soft`, `--ok`/`--ok-text`/`--ok-bg`, `--danger`/`--danger-text`/`--danger-bg`, `--disabled-bg`/`--disabled-ink`, `--halo-fill`/`--halo-ring` | Botão principal, destaque (sua vez, vencedor, marcado), sucesso, perigo, inativo, halo do mascote. |
+| Cores de bloco | `--tint-sun`, `--tint-orange`, `--tint-cream`, `--tint-mint` (e `-soft`), `--tint-edge` | Cor do cartão do jogo (`meta.color`); borda `--tint-edge` no claro. |
+| Tabuleiros, peças e lados | `--board`, `--board-cell`, `--board-cell-alt`, `--board-line`, `--board-win`, `--piece-a`, `--piece-b`, `--piece-light`/`-edge`, `--piece-dark`/`-edge`, `--side-1` … `--side-4`, `--side-edge` | Tabuleiro, casas, linha vencedora e peças. |
+| Bingo, cartela e celebração | `--ball-b` … `--ball-o`, `--ball-face`, `--ball-ink`, `--ball-edge`, `--ball-shine`, `--paper`, `--paper-cell`, `--paper-line`, `--paper-ink`, `--mark-bg`/`--mark-ink`/`--mark-edge`, `--confetti-1` … `--confetti-5`, `--avatar-1` … `--avatar-6`, `--avatar-ink` | Bolas, cartela (e cartão de convite), número marcado, confete, avatares. |
+| Invariantes | `--qr-bg`, `--qr-ink`, `--scanner-bg` | QR sempre escuro sobre claro; fundo do leitor de câmera. |
+
+Regras:
+
+1. Telas e jogos usam **só** `var(--token)`, sem fallback literal (`var(--sun, #ffc24a)` →
+   `var(--sun)`). Fora do trecho de tema não há cor literal (hex, `rgb()`, `hsl()`, `white`/`black`);
+   `tests/theme-tokens.test.js` confere isso no `app.css`, no `style.css` e no `client.js` de cada
+   jogo, em `public/js/*.js`, nas páginas `public/*.html` e nas regras `public/core/games/*.js`.
+2. Laranja e amarelo-sol como texto, ícone ou peça sobre fundo do tema: `--accent-text`,
+   `--highlight-text`, `--piece-a`, `--piece-b`. Como fundo: `--accent`/`--highlight` com o `-ink`
+   correspondente.
+3. Estado importante (selecionado, sua vez, marcado, última bola, vencedor, desconectado) tem pelo
+   menos uma pista além da cor: ícone, sinal, texto, borda ou forma.
+4. Um jogo que precise de uma cor sem token **propõe o token no contrato** `theme-tokens.md` (valor
+   nos dois temas e par de contraste) em vez de criá-la no próprio CSS.
+5. Jogo que desenha em `canvas` lê os tokens com
+   `getComputedStyle(document.documentElement).getPropertyValue('--token')` e redesenha no evento
+   `window` › `juntaai:themechange` (`detail = { theme, preference }`).
+6. Nenhum `transition` de cor global; animações seguem a feature 008 e usam estes tokens.
+
+Peças e lados têm **nome fixo**: o nome não muda com o tema ("brancas" continuam claras
+(`--piece-light`), "pretas" continuam escuras (`--piece-dark`), "amarelo" continua amarelo
+(`--side-2`)…). Jogos de 2 lados por símbolo usam `--piece-a` (1º, X) e `--piece-b` (2º, O); lados
+coloridos usam `--side-1` … `--side-4` (laranja, amarelo, verde, azul) com borda `--side-edge`. Cada
+peça se distingue da casa por preenchimento **ou** borda (≥ 3:1) e, nos jogos por símbolo, também
+pela forma.
+
+Exceções (cor literal permitida): o próprio trecho de tema do `app.css`; `public/js/theme-boot.js` e
+`public/js/theme.js` (fundo inicial e `theme-color`, iguais a `--bg`); o QR (`qrSvg` em
+`public/core/api.js` e `public/core/vendor/qrcode.mjs`); artes SVG (`public/icons/*.svg`,
+`public/games/*/icon.svg`); o `<meta name="theme-color">` das páginas; `public/manifest.webmanifest`;
+os recursos nativos em `android/app/src/main/res/**`. A arte `icon.svg` de um jogo novo pode ter
+cores próprias, mas o `style.css` e o `client.js` não.
+
+O E2E (`node tests/e2e/layout.mjs --only tema`) mede o contraste na tela nos dois temas; acrescente lá
+as telas do jogo novo.
 
 ### Layout em paisagem e no "Jogar também" (feature 005)
 

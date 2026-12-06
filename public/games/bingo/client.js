@@ -44,13 +44,12 @@ function staticCard(numbers, cells) {
 
 function confetti() {
   const box = h('div.confetti', { 'aria-hidden': 'true' });
-  const colors = ['#3b82f6', '#ef4444', '#a855f7', '#22c55e', '#f97316', '#ffcc33'];
   for (let i = 0; i < 80; i++) {
     box.append(
-      h('i', {
+      // cor pelos tokens --confetti-1 … --confetti-5 (classes .c0 … .c4 em style.css)
+      h(`i.c${i % 5}`, {
         style: {
           left: `${Math.random() * 100}%`,
-          background: colors[i % colors.length],
           animationDelay: `${Math.random() * 0.6}s`,
           animationDuration: `${2 + Math.random() * 1.5}s`,
           transform: `rotate(${Math.random() * 360}deg)`,
@@ -72,7 +71,7 @@ function celebrate(title, subtitle, withMascot = false) {
   const el = h(
     'div.bingo-celebrate',
     { role: 'alert', onclick: () => el.remove() },
-    withMascot ? h('div.bingo-celebrate-stack', null, mascot('mascot', 'comemorando'), box) : box
+    withMascot ? h('div.bingo-celebrate-stack', null, mascot('mascot', 'comemorando', { halo: true }), box) : box
   );
   document.body.append(el);
   setTimeout(() => el.remove(), 6000);

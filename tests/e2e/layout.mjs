@@ -5,8 +5,8 @@
 // Fora do `npm test` de propósito (o nome nunca termina em `.test.mjs`). Uso:
 //
 //   npm i --no-save playwright-core        (uma vez; não grava no package.json)
-//   node tests/e2e/layout.mjs [--base http://localhost:8080] [--only central,app,catalog,history,rotation,host,player,polimento]
-//                             [--vp 320x640,740x360] [--timeout 900]
+//   node tests/e2e/layout.mjs [--base http://localhost:8080] [--only central,app,catalog,history,rotation,host,player,polimento,tema]
+//                             [--vp 320x640,740x360] [--timeout 3600] [--temas dark,light]
 //
 // Sem `--base`, sobe `node server/index.js --port <porta livre>` com tempo limite (o processo filho
 // também termina sozinho se este script morrer). Capturas e `results.json` vão para tests/e2e/out/
@@ -18,6 +18,17 @@
 // contracts/central-ui.md (SC-002 a SC-006, FR-002, FR-016 e as poses do mascote). Usa viewports
 // próprios (ignora `--vp`); capturas `006-*` de Início/Criar/Entrar em 320×640, 360×740, 412×915 e
 // 740×360 e `006-pose-*` (procurando, esperando, comemorando).
+//
+// Desde a 007 (FR-023), as suítes anteriores (`central` … `polimento`) rodam duas vezes: com
+// `juntaai.theme = 'dark'` e com `'light'` (`--temas` escolhe); na rodada clara, os resultados levam o
+// prefixo `[claro]` e as capturas o sufixo `-light`.
+//
+// Suíte `tema` (feature 007): specs/007-tema-claro-escuro/quickstart.md › Automático. Roda nas
+// viewports 320×640, 360×740 e 740×360 (ou nas de `--vp`), em cada tema gravado (`withTheme`) e pelo
+// Automático (`withSystem`); capturas `007-<tela>-<tema>-<vp>.png`. Utilitários: `contrastOf`,
+// `checkTextContrast`, `boxesOf`/`sameBoxes`. `--passos temaJogosBingo,temaBarras` roda só os
+// passos nomeados da suíte (depuração). Os passos `temaJogos*` (US3) trocam o tema na própria página
+// para comparar o mesmo estado nos dois temas (capturas `007-jogos-<tela>-<tema>-<vp>.png`).
 
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -56,7 +67,7 @@ export const PAGES = {
   player: '/',
 };
 
-const SUITES = ['central', 'app', 'catalog', 'history', 'rotation', 'host', 'player', 'polimento'];
+const SUITES = ['central', 'app', 'catalog', 'history', 'rotation', 'host', 'player', 'polimento', 'tema'];
 const only = new Set(String(arg('only', SUITES.join(','))).split(',').map((s) => s.trim()).filter(Boolean));
 const viewports = arg('vp')
   ? String(arg('vp'))
@@ -65,7 +76,21 @@ const viewports = arg('vp')
       .filter(([w, h]) => w > 0 && h > 0)
       .map(([width, height]) => ({ width, height }))
   : VIEWPORTS;
-const GLOBAL_TIMEOUT_MS = Number(arg('timeout', 900)) * 1000;
+const GLOBAL_TIMEOUT_MS = Number(arg('timeout', 3600)) * 1000;
+
+/**
+ * Temas gravados (`juntaai.theme`) em que rodam as suítes anteriores à 007 (FR-023: garantias da
+ * 005/006 nos dois temas). `--temas dark` ou `--temas light` roda só um. A suíte `tema` controla o
+ * tema por conta própria e ignora esta opção.
+ */
+const RUN_THEMES = String(arg('temas', 'dark,light'))
+  .split(',')
+  .map((s) => s.trim())
+  .filter((s) => s === 'dark' || s === 'light');
+/** Tema gravado da rodada atual (`null` = nenhum, como na suíte `tema`). */
+let RUN_THEME = null;
+/** `&theme=` que `playerUrl` acrescenta com o tema gravado da rodada (Automático não acrescenta). */
+const themeParam = () => (RUN_THEME ? `&theme=${RUN_THEME}` : '');
 
 /** Faixa de paisagem baixa (LS): `(orientation: landscape) and (max-height: 500px)`. */
 export const isLS = (vp) => vp.width > vp.height && vp.height <= 500;
@@ -189,6 +214,8 @@ const results = [];
 const pageErrors = [];
 
 function record(name, pass, detail = '') {
+  // Rodada clara das suítes anteriores à 007: prefixo para não confundir com a rodada escura.
+  if (RUN_THEME === 'light') name = `[claro] ${name}`;
   results.push({ name, pass: Boolean(pass), detail });
   console.log(`${pass ? 'OK  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 }
@@ -478,6 +505,7 @@ async function newPage(browser, base, label, vp, { app = false, name = 'Ana', ca
       /* ignorado */
     }
   }, name);
+  if (RUN_THEME) await withTheme(context, RUN_THEME);
   if (app) {
     await context.addInitScript(installSimulatedApp, { rooms, discoveryDelayMs: 50 });
     await routeFakeRooms(context, rooms);
@@ -517,7 +545,8 @@ async function routeBigCatalog(context, size) {
   });
 }
 
-const shot = (page, name, fullPage = false) => page.screenshot({ path: join(OUT, `${name}.png`), fullPage });
+/** Captura em tests/e2e/out/; na rodada clara das suítes anteriores à 007, com o sufixo `-light`. */
+const shot = (page, name, fullPage = false) => page.screenshot({ path: join(OUT, `${name}${RUN_THEME === 'light' ? '-light' : ''}.png`), fullPage });
 
 async function commonChecks(page, label, vp) {
   const o = await checkNoHorizontalOverflow(page);
@@ -774,7 +803,7 @@ const suites = {
       taps++;
       await page.waitForURL(new RegExp(`${bia.host.replace(/\./g, '\\.')}:${bia.port}`), { timeout: 5000 }).catch(() => {});
       const target = navs.find((u) => u.includes(`${bia.host}:${bia.port}`)) || '';
-      record(`${label}: SC-002 entra na sala em ${taps} toques`, taps <= 2 && target === `http://${bia.host}:${bia.port}/?app=1&name=Ana`, target);
+      record(`${label}: SC-002 entra na sala em ${taps} toques`, taps <= 2 && target === `http://${bia.host}:${bia.port}/?app=1&name=Ana${themeParam()}`, target);
     } finally {
       await context.close();
     }
@@ -880,7 +909,7 @@ const suites = {
         await page.click('#join-this-room');
         await page.getByRole('button', { name: /Entrar na sala/ }).first().waitFor({ timeout: 5000 }).catch(() => {});
         const playerNav = navs.find((u) => new URL(u).pathname === '/') || '';
-        record(`${label}: Entrar nesta sala abre /?name=Ana`, /\/\?name=Ana$/.test(playerNav), playerNav);
+        record(`${label}: Entrar nesta sala abre /?name=Ana`, playerNav.endsWith(`/?name=Ana${themeParam()}`), playerNav);
         await page.goBack({ waitUntil: 'domcontentloaded' });
         record(`${label}: voltar do jogador restaura Entrar`, await waitView(page, 'entrar'), `${page.url()} · ${await view(page)}`);
         await page.goBack({ waitUntil: 'domcontentloaded' });
@@ -2136,10 +2165,1478 @@ async function polimento(browser, base) {
 
 suites.polimento = polimento;
 
+// ---------- suíte `tema` (feature 007): specs/007-tema-claro-escuro/quickstart.md › Automático ----------
+
+/** Viewports da suíte `tema` (320×640, 360×740 e a paisagem baixa 740×360); `--vp` substitui. */
+export const TEMA_VIEWPORTS = [
+  { width: 320, height: 640 },
+  { width: 360, height: 740 },
+  { width: 740, height: 360 },
+];
+
+/** Valores de `--bg` de cada tema (contracts/theme-tokens.md), como o navegador os calcula. */
+export const THEME_BG_RGB = { light: 'rgb(244, 241, 234)', dark: 'rgb(20, 27, 45)' };
+
+/**
+ * Grava `juntaai.theme` antes de qualquer script da página (inclusive o `theme-boot.js`).
+ * `pref` = `'auto' | 'light' | 'dark'`, ou `null` para apagar (primeira abertura).
+ */
+export async function withTheme(context, pref) {
+  await context.addInitScript((p) => {
+    try {
+      if (p === null) localStorage.removeItem('juntaai.theme');
+      else localStorage.setItem('juntaai.theme', p);
+    } catch {
+      /* ignorado */
+    }
+  }, pref);
+}
+
+/** Modo do sistema (`prefers-color-scheme`) emulado na página. */
+export async function withSystem(page, scheme) {
+  await page.emulateMedia({ colorScheme: scheme });
+}
+
+/**
+ * Roda NA PÁGINA (`locator.evaluate(contrastOf)`): contraste WCAG 2.x da cor do texto de `el` contra
+ * o primeiro fundo opaco dos ancestrais (fundos translúcidos acima dele são compostos por cima; sem
+ * fundo opaco, vale o fundo calculado de `<html>`, ou branco). Mínimo 4,5:1, ou 3:1 para texto
+ * ≥ 24 px ou ≥ 18,66 px em negrito (≥ 700). Imagens de fundo (gradientes) não entram.
+ * Resultado: `{ ratio, min, pass, fg, bg, size, weight }` (`ratio` null se a cor não for rgb/rgba).
+ */
+export function contrastOf(el) {
+  const parse = (str) => {
+    const m = String(str).match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const over = (top, under) => ({
+    r: top.r * top.a + under.r * (1 - top.a),
+    g: top.g * top.a + under.g * (1 - top.a),
+    b: top.b * top.a + under.b * (1 - top.a),
+    a: 1,
+  });
+  const lum = (c) => {
+    const f = (v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  const layers = [];
+  let base = null;
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    const c = parse(getComputedStyle(n).backgroundColor);
+    if (!c || c.a === 0) continue;
+    if (c.a >= 1) {
+      base = c;
+      break;
+    }
+    layers.push(c);
+  }
+  if (!base) base = parse(getComputedStyle(document.documentElement).backgroundColor) || { r: 255, g: 255, b: 255, a: 1 };
+  if (base.a < 1) base = over(base, { r: 255, g: 255, b: 255, a: 1 });
+  let bg = base;
+  for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg);
+  const cs = getComputedStyle(el);
+  const text = parse(cs.color);
+  const size = parseFloat(cs.fontSize) || 16;
+  const weight = Number(cs.fontWeight) || (cs.fontWeight === 'bold' ? 700 : 400);
+  const min = size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5;
+  const hex = (c) => `rgb(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)})`;
+  if (!text) return { ratio: null, min, pass: true, fg: cs.color, bg: hex(bg), size, weight };
+  const fg = text.a < 1 ? over(text, bg) : text;
+  const l1 = lum(fg);
+  const l2 = lum(bg);
+  const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  return { ratio, min, pass: ratio >= min - 0.005, fg: hex(fg), bg: hex(bg), size, weight };
+}
+
+/**
+ * Contraste de todo texto visível dentro de `scope` (elementos com nó de texto próprio não vazio).
+ * Resultado: `{ pass, checked, detail }` com até 5 piores casos.
+ */
+export async function checkTextContrast(page, scope = 'body') {
+  return page.evaluate(
+    ({ scopeSel, src }) => {
+      // eslint-disable-next-line no-new-func
+      const contrastOfInPage = new Function(`return (${src});`)();
+      const root = document.querySelector(scopeSel);
+      if (!root) return { pass: false, checked: 0, detail: `${scopeSel} ausente` };
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const bad = [];
+      let checked = 0;
+      for (const el of root.querySelectorAll('*')) {
+        const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!own) continue;
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+        if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+        if (el.closest('[aria-hidden="true"], svg')) continue;
+        const c = contrastOfInPage(el);
+        checked++;
+        if (c.ratio !== null && !c.pass) {
+          const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${Array.from(el.classList).join('.')}` : ''}`;
+          bad.push({ ratio: c.ratio, d: `${name} ${c.ratio.toFixed(2)}:1 < ${c.min} (${c.fg} sobre ${c.bg})` });
+        }
+      }
+      bad.sort((a, b) => a.ratio - b.ratio);
+      return { pass: bad.length === 0, checked, detail: `${checked} textos${bad.length ? `; ${bad.length} abaixo: ${bad.slice(0, 5).map((b) => b.d).join(' | ')}` : ''}` };
+    },
+    { scopeSel: scope, src: contrastOf.toString() }
+  );
+}
+
+/** Caixas (`getBoundingClientRect`, 0,1 px) dos seletores, para comparar entre os temas. */
+export async function boxesOf(page, selectors) {
+  return page.evaluate((sels) => {
+    const out = {};
+    for (const s of sels) {
+      const n = document.querySelector(s);
+      if (!n) {
+        out[s] = null;
+        continue;
+      }
+      const r = n.getBoundingClientRect();
+      const k = (v) => Math.round(v * 10) / 10;
+      out[s] = { x: k(r.left), y: k(r.top), w: k(r.width), h: k(r.height) };
+    }
+    return out;
+  }, selectors);
+}
+
+/** Compara duas leituras de `boxesOf` (diferença ≤ `tol` px em x, y, largura e altura). */
+export function sameBoxes(a, b, tol = 0.5) {
+  const diffs = [];
+  for (const s of Object.keys(a)) {
+    const x = a[s];
+    const y = b[s];
+    if (!x || !y) {
+      if (x !== y) diffs.push(`${s}: ${x ? 'só no 1º' : 'só no 2º'}`);
+      continue;
+    }
+    for (const k of ['x', 'y', 'w', 'h']) if (Math.abs(x[k] - y[k]) > tol) diffs.push(`${s}.${k} ${x[k]}≠${y[k]}`);
+  }
+  return { pass: diffs.length === 0, detail: diffs.slice(0, 6).join(', ') };
+}
+
+/** Captura `007-<tela>-<tema>-<vp>.png`. */
+const themeShot = (page, tela, tema, vp) => shot(page, `007-${tela}-${tema}-${vpName(vp)}`);
+
+/** Tema aplicado na página: `data-theme`, `data-theme-pref` e fundo calculado do `body`. */
+const themeState = (page) =>
+  page.evaluate(() => ({
+    theme: document.documentElement.getAttribute('data-theme'),
+    pref: document.documentElement.getAttribute('data-theme-pref'),
+    bg: getComputedStyle(document.body).backgroundColor,
+  }));
+
+function recordTheme(label, st, theme) {
+  record(`${label}: data-theme="${theme}"`, st.theme === theme, `data-theme=${st.theme} pref=${st.pref}`);
+  record(`${label}: fundo --bg do tema`, st.bg === THEME_BG_RGB[theme], `${st.bg} (esperado ${THEME_BG_RGB[theme]})`);
+}
+
+/** Telas base da suíte: abre cada uma já com a preferência gravada. */
+const TEMA_TELAS = {
+  async inicio(page, base) {
+    await page.goto(`${base}${PAGES.central}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#create-room', { timeout: 5000 }).catch(() => {});
+  },
+  async host(page, base) {
+    await page.goto(`${base}${PAGES.host}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.game-card, .host-game', { timeout: 8000 }).catch(() => {});
+    await endAnyGame(page);
+  },
+  async jogador(page, base) {
+    await page.goto(`${base}${PAGES.player}`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: /Entrar na sala/ }).first().waitFor({ timeout: 5000 }).catch(() => {});
+  },
+};
+
+/** Esqueleto (T001): cada tela base, nos dois temas gravados e pelo Automático, nas 3 viewports. */
+async function temaBase(browser, base, vp) {
+  const v = vpName(vp);
+  for (const [tela, open] of Object.entries(TEMA_TELAS)) {
+    for (const theme of ['light', 'dark']) {
+      const label = `tema ${tela} ${theme} ${v}`;
+      const { context, page } = await newPage(browser, base, label, vp, { name: tela === 'host' ? 'Hostina' : 'Ana' });
+      try {
+        await withTheme(context, theme);
+        await open(page, base);
+        recordTheme(label, await themeState(page), theme);
+        await commonChecks(page, label, vp);
+        await themeShot(page, tela, theme, vp);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+  // Automático: sem preferência gravada, segue o sistema emulado.
+  for (const scheme of ['light', 'dark']) {
+    const label = `tema inicio auto(${scheme}) ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await withTheme(context, null);
+      await withSystem(page, scheme);
+      await TEMA_TELAS.inicio(page, base);
+      const st = await themeState(page);
+      recordTheme(label, st, scheme);
+      record(`${label}: data-theme-pref="auto"`, st.pref === 'auto', `pref=${st.pref}`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+// ---------- US1 (T009): escolher claro/escuro/automático (quickstart.md › 1º quadro e Troca ao vivo) ----------
+
+/** Guarda `data-theme` e o fundo calculado no primeiro `requestAnimationFrame` (antes da 1ª pintura). */
+function captureFirstFrame() {
+  requestAnimationFrame(() => {
+    const de = document.documentElement;
+    const bgOf = (n) => (n ? getComputedStyle(n).backgroundColor : null);
+    const transparent = (c) => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
+    const htmlBg = bgOf(de);
+    window.__firstFrame = { theme: de.getAttribute('data-theme'), bg: transparent(htmlBg) ? bgOf(document.body) : htmlBg };
+  });
+}
+
+/** Fundo efetivo agora (o de `<html>`, ou o do `body`, que o navegador propaga para a tela). */
+const effectiveBg = (page) =>
+  page.evaluate(() => {
+    const c = getComputedStyle(document.documentElement).backgroundColor;
+    return c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c) ? c : getComputedStyle(document.body).backgroundColor;
+  });
+
+/** Espera `data-theme` = `theme` por até `ms`; devolve o tempo gasto (ou null se não chegou). */
+async function waitTheme(page, theme, ms = 1000) {
+  const t0 = Date.now();
+  const ok = await page
+    .waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme, { timeout: ms })
+    .then(
+      () => true,
+      () => false
+    );
+  return ok ? Date.now() - t0 : null;
+}
+
+/** Elemento visível com alvo ≥ `min` px nas duas dimensões. */
+async function targetSize(page, sel, min = 44) {
+  const loc = page.locator(sel);
+  if (!(await loc.count())) return { pass: false, detail: 'ausente' };
+  const r = await loc.first().boundingBox();
+  if (!r) return { pass: false, detail: 'invisível' };
+  return { pass: r.width >= min - 0.5 && r.height >= min - 0.5, detail: `${Math.round(r.width)}×${Math.round(r.height)}` };
+}
+
+/** Jogador entra na sala (lobby) com `name`; devolve se a barra apareceu. */
+async function playerJoin(page, base, name) {
+  await page.goto(`${base}${PAGES.player}`, { waitUntil: 'domcontentloaded' });
+  const nameIn = page.locator('form input').first();
+  await nameIn.waitFor({ timeout: 5000 });
+  await nameIn.fill(name);
+  await page.getByRole('button', { name: /Entrar na sala/ }).click();
+  return page
+    .waitForSelector('#topbar:not([hidden])', { timeout: 5000 })
+    .then(
+      () => true,
+      () => false
+    );
+}
+
+/** 1º quadro (SC-001): preferência gravada × sistema, em central, host e jogador. */
+async function temaPrimeiroQuadro(browser, base, vp) {
+  const v = vpName(vp);
+  const casos = [
+    { pref: 'dark', sys: 'light', want: 'dark' },
+    { pref: 'light', sys: 'dark', want: 'light' },
+    { pref: null, sys: 'dark', want: 'dark' },
+    { pref: null, sys: 'light', want: 'light' },
+  ];
+  for (const [tela, open] of Object.entries(TEMA_TELAS)) {
+    for (const c of casos) {
+      const label = `tema 1º quadro ${tela} ${c.pref || 'sem preferência'}/sistema ${c.sys} ${v}`;
+      const { context, page } = await newPage(browser, base, label, vp, { name: tela === 'host' ? 'Hostina' : 'Ana' });
+      try {
+        await withTheme(context, c.pref);
+        await context.addInitScript(captureFirstFrame);
+        await withSystem(page, c.sys);
+        await open(page, base);
+        await page.waitForFunction(() => window.__firstFrame, null, { timeout: 3000 }).catch(() => {});
+        const first = await page.evaluate(() => window.__firstFrame || null);
+        const final = await themeState(page);
+        const bg = await effectiveBg(page);
+        record(
+          `${label}: 1º quadro já em ${c.want} (SC-001)`,
+          first && first.theme === c.want && first.bg === THEME_BG_RGB[c.want] && final.theme === c.want && bg === THEME_BG_RGB[c.want],
+          first ? `1º quadro ${first.theme} ${first.bg}; final ${final.theme} ${bg}` : 'sem leitura do 1º quadro'
+        );
+      } finally {
+        await context.close();
+      }
+    }
+  }
+}
+
+/** Botão Aparência no Início, no host e no jogador: lugar, nome acessível e alvo. */
+async function temaBotao(browser, base, vp) {
+  const v = vpName(vp);
+  // Início
+  {
+    const label = `tema aparência início ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await TEMA_TELAS.inicio(page, base);
+      const named = page.getByRole('button', { name: 'Aparência', exact: true });
+      record(`${label}: um botão "Aparência"`, (await named.count()) === 1, `${await named.count()}`);
+      let r = await checkVisibleWithoutScroll(page, '.central-hero #appearance');
+      record(`${label}: #appearance visível no .central-hero`, r.pass, r.detail);
+      r = await targetSize(page, '#appearance', isLS(vp) ? 44 : 48);
+      record(`${label}: alvo ≥ ${isLS(vp) ? 44 : 48} px`, r.pass, r.detail);
+      const row = await page.evaluate(() => {
+        const b = document.querySelector('.net-badge').getBoundingClientRect();
+        const a = document.querySelector('#appearance').getBoundingClientRect();
+        const midA = a.top + a.height / 2;
+        return { pass: midA >= b.top && midA <= b.bottom && a.left >= b.right - 0.5, detail: `selo ${Math.round(b.left)}–${Math.round(b.right)} y${Math.round(b.top)}; botão x${Math.round(a.left)} y${Math.round(a.top)}` };
+      });
+      record(`${label}: na linha do selo, à direita`, row.pass, row.detail);
+      const acts = await page.evaluate(() => {
+        const box = document.querySelector('.home-actions');
+        return { n: box ? box.querySelectorAll('button').length : -1, inside: Boolean(box && box.querySelector('#appearance')) };
+      });
+      record(`${label}: .home-actions com só 2 botões`, acts.n === 2 && !acts.inside, `${acts.n} botões${acts.inside ? ', Aparência dentro' : ''}`);
+      await commonChecks(page, label, vp);
+    } finally {
+      await context.close();
+    }
+  }
+  // Host
+  {
+    const label = `tema aparência host ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp, { name: 'Hostina' });
+    try {
+      await TEMA_TELAS.host(page, base);
+      let r = await checkVisibleWithoutScroll(page, '.topbar #appearance');
+      record(`${label}: #appearance visível na .topbar`, r.pass, r.detail);
+      const order = await page.evaluate(() => {
+        const a = document.querySelector('.topbar #appearance');
+        const voice = document.getElementById('voice');
+        return Boolean(a && voice && a.compareDocumentPosition(voice) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      record(`${label}: antes de #voice`, order);
+      r = await targetSize(page, '.topbar #appearance', 44);
+      record(`${label}: alvo ≥ 44 px`, r.pass, r.detail);
+      await commonChecks(page, label, vp);
+    } finally {
+      await context.close();
+    }
+  }
+  // Jogador (nome longo: encurta com reticências antes de empurrar os botões)
+  {
+    const label = `tema aparência jogador ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      const joined = await playerJoin(page, base, 'Maximiliano Albuquer');
+      record(`${label}: entrou na sala`, joined);
+      let r = await checkVisibleWithoutScroll(page, '.topbar #appearance');
+      record(`${label}: #appearance visível na .topbar`, r.pass, r.detail);
+      const order = await page.evaluate(() => {
+        const a = document.querySelector('.topbar #appearance');
+        const leave = document.getElementById('leave');
+        return Boolean(a && leave && a.compareDocumentPosition(leave) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      record(`${label}: antes de #leave`, order);
+      r = await targetSize(page, '.topbar #appearance', 44);
+      record(`${label}: alvo ≥ 44 px`, r.pass, r.detail);
+      const bar = await page.evaluate(() => {
+        const t = document.querySelector('.topbar').getBoundingClientRect();
+        const out = [...document.querySelectorAll('.topbar > button:not([hidden]), .topbar > #status')].filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.width && (r.right > t.right + 0.5 || r.left < t.left - 0.5);
+        });
+        return { pass: !out.length, detail: out.map((b) => b.id).join(', ') };
+      });
+      record(`${label}: botões da barra dentro da tela`, bar.pass, bar.detail);
+      await commonChecks(page, label, vp);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+/** Troca ao vivo (SC-002), radiogroup, Automático ao vivo, armazenamento que lança e `?theme=`. */
+async function temaTroca(browser, base, vp) {
+  const v = vpName(vp);
+  // Início → Aparência → Escuro: 2 toques, sem recarregar, nome digitado mantido.
+  {
+    const label = `tema troca início ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await withTheme(context, null);
+      await withSystem(page, 'light');
+      await TEMA_TELAS.inicio(page, base);
+      if (await page.locator('#edit-name').isVisible()) await page.locator('#edit-name').click();
+      await page.locator('#my-name').fill('Joana Teste');
+      await page.evaluate(() => (window.__semRecarregar = 1));
+      await page.locator('#appearance').click(); // toque 1
+      const dialog = page.locator('.modal[role="dialog"]', { has: page.locator('.theme-options') });
+      await dialog.waitFor({ timeout: 2000 }).catch(() => {});
+      record(`${label}: janela "Aparência" aberta`, (await dialog.count()) === 1 && (await dialog.getAttribute('aria-label')) === 'Aparência');
+      const group = page.locator('div.theme-options[role="radiogroup"]');
+      const radios = group.locator('[role="radio"]');
+      record(`${label}: radiogroup com 3 opções`, (await group.count()) === 1 && (await radios.count()) === 3, `${await radios.count()}`);
+      record(`${label}: Automático marcado`, (await group.locator('[aria-checked="true"]').getAttribute('data-pref').catch(() => null)) === 'auto');
+      const heights = await radios.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+      record(`${label}: opções com altura ≥ 48 px`, heights.every((x) => x >= 48), heights.join('/'));
+      const t0 = Date.now();
+      await group.locator('[data-pref="dark"]').click(); // toque 2
+      const ms = await waitTheme(page, 'dark', 1000);
+      record(`${label}: Escuro aplicado em ≤ 1 s (2 toques)`, ms !== null, ms !== null ? `${Date.now() - t0} ms` : 'não mudou');
+      const after = await page.evaluate(() => ({
+        marker: window.__semRecarregar === 1,
+        name: document.getElementById('my-name').value,
+        saved: localStorage.getItem('juntaai.theme'),
+        checked: document.querySelector('.theme-option[aria-checked="true"]')?.dataset.pref,
+        open: Boolean(document.querySelector('.theme-options')),
+      }));
+      record(`${label}: sem recarregar e nome mantido`, after.marker && after.name === 'Joana Teste', `marcador ${after.marker}, nome "${after.name}"`);
+      record(`${label}: juntaai.theme = dark e janela aberta com Escuro marcado`, after.saved === 'dark' && after.checked === 'dark' && after.open, JSON.stringify(after));
+      record(`${label}: fundo do escuro`, (await effectiveBg(page)) === THEME_BG_RGB.dark, await effectiveBg(page));
+      // Setas ↑/↓ movem entre as opções.
+      await group.locator('[data-pref="dark"]').focus();
+      await page.keyboard.press('ArrowUp');
+      const up = await page.evaluate(() => ({ checked: document.querySelector('.theme-option[aria-checked="true"]')?.dataset.pref, focus: document.activeElement?.dataset?.pref, theme: document.documentElement.dataset.theme }));
+      record(`${label}: ↑ marca Claro`, up.checked === 'light' && up.focus === 'light' && up.theme === 'light', JSON.stringify(up));
+      await page.keyboard.press('ArrowDown');
+      const down = await page.evaluate(() => document.querySelector('.theme-option[aria-checked="true"]')?.dataset.pref);
+      record(`${label}: ↓ volta para Escuro`, down === 'dark', down);
+      await sleep(300); // fim das transições de botão já existentes antes da captura
+      await themeShot(page, 'aparencia', 'dark', vp);
+      // Automático ao vivo: segue o sistema; em Claro/Escuro manual, não.
+      await group.locator('[data-pref="auto"]').click();
+      record(`${label}: Automático com sistema claro = claro`, (await waitTheme(page, 'light', 1000)) !== null);
+      await withSystem(page, 'dark');
+      let t = await waitTheme(page, 'dark', 1000);
+      record(`${label}: Automático acompanha o sistema escuro em ≤ 1 s`, t !== null, t !== null ? `${t} ms` : 'não mudou');
+      const note = await group.locator('[data-pref="auto"] .theme-option-note').textContent();
+      record(`${label}: "agora: escuro" no Automático`, /agora: escuro/.test(note || ''), note);
+      await withSystem(page, 'light');
+      t = await waitTheme(page, 'light', 1000);
+      record(`${label}: Automático volta ao claro em ≤ 1 s`, t !== null, t !== null ? `${t} ms` : 'não mudou');
+      await group.locator('[data-pref="light"]').click();
+      await withSystem(page, 'dark');
+      await sleep(600);
+      const manual = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, note: document.querySelector('.theme-option[data-pref="auto"] .theme-option-note')?.textContent }));
+      record(`${label}: Claro manual não muda com o sistema`, manual.theme === 'light' && /agora: escuro/.test(manual.note || ''), JSON.stringify(manual));
+      await sleep(300); // fim das transições de botão já existentes antes da captura
+      await themeShot(page, 'aparencia', 'light', vp);
+      await page.keyboard.press('Escape');
+      await sleep(100);
+      record(`${label}: Esc fecha a janela`, !(await page.locator('.theme-options').count()));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Jogador: trocar o tema não abre outra conexão SSE.
+  {
+    const label = `tema troca jogador ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await context.addInitScript(() => {
+        const ES = window.EventSource;
+        if (!ES) return;
+        window.__esCount = 0;
+        window.EventSource = class extends ES {
+          constructor(...a) {
+            super(...a);
+            window.__esCount++;
+          }
+        };
+      });
+      await playerJoin(page, base, 'Bia');
+      await sleep(800);
+      const before = await page.evaluate(() => window.__esCount);
+      await page.evaluate(() => (window.__semRecarregar = 1));
+      await page.locator('.topbar #appearance').click();
+      const target = (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark' ? 'light' : 'dark';
+      await page.locator(`.theme-option[data-pref="${target}"]`).click();
+      const ms = await waitTheme(page, target, 1000);
+      record(`${label}: tema trocado em ≤ 1 s`, ms !== null, ms !== null ? `${ms} ms` : 'não mudou');
+      await sleep(1200);
+      const after = await page.evaluate(() => ({ es: window.__esCount, marker: window.__semRecarregar === 1, lobby: !document.getElementById('topbar').hidden }));
+      record(`${label}: mesma conexão SSE e sem recarregar`, after.es === before && after.marker && after.lobby, `EventSource ${before} → ${after.es}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Armazenamento que lança: nenhuma falha na página, e o tema troca só na memória.
+  {
+    const label = `tema armazenamento bloqueado ${v}`;
+    const errorsBefore = pageErrors.length;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await context.addInitScript(() => {
+        for (const fn of ['getItem', 'setItem']) {
+          const orig = Storage.prototype[fn];
+          Storage.prototype[fn] = function (key, ...rest) {
+            if (key === 'juntaai.theme') throw new Error('armazenamento bloqueado');
+            return orig.call(this, key, ...rest);
+          };
+        }
+      });
+      await withSystem(page, 'light');
+      await TEMA_TELAS.inicio(page, base);
+      const st = await themeState(page);
+      record(`${label}: abre no Automático (claro)`, st.theme === 'light' && st.pref === 'auto', JSON.stringify(st));
+      await page.locator('#appearance').click();
+      await page.locator('.theme-option[data-pref="dark"]').click();
+      const ms = await waitTheme(page, 'dark', 1000);
+      record(`${label}: Escuro aplicado mesmo sem gravar`, ms !== null);
+      const errs = pageErrors.slice(errorsBefore).filter((e) => e.startsWith(`[${label}]`));
+      record(`${label}: sem erro na página`, errs.length === 0, errs.slice(0, 2).join(' | '));
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Sala de outro aparelho: `/?app=1&name=…&theme=dark` aplica, grava e limpa a URL.
+  {
+    const label = `tema url ?theme=dark ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp);
+    try {
+      await withTheme(context, null);
+      await withSystem(page, 'light');
+      await page.goto(`${base}${PAGES.player}?app=1&name=Rui&theme=dark`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('form input', { timeout: 5000 }).catch(() => {});
+      const st = await page.evaluate(() => ({
+        theme: document.documentElement.dataset.theme,
+        saved: localStorage.getItem('juntaai.theme'),
+        search: location.search,
+      }));
+      record(`${label}: escuro aplicado e gravado`, st.theme === 'dark' && st.saved === 'dark', JSON.stringify(st));
+      record(`${label}: URL sem theme, app e name`, st.search === '', st.search || '(vazia)');
+      // Volta ao Automático no app: `?theme=auto` vence o Escuro guardado nesta origem.
+      await page.goto(`${base}${PAGES.player}?app=1&name=Rui&theme=auto`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('form input', { timeout: 5000 }).catch(() => {});
+      const st2 = await page.evaluate(() => ({
+        theme: document.documentElement.dataset.theme,
+        pref: document.documentElement.dataset.themePref,
+        saved: localStorage.getItem('juntaai.theme'),
+        search: location.search,
+      }));
+      record(
+        `${label}: ?theme=auto volta a seguir o aparelho (claro) e grava auto`,
+        st2.theme === 'light' && st2.pref === 'auto' && st2.saved === 'auto' && st2.search === '',
+        JSON.stringify(st2),
+      );
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+// ---------- US2 (T019): as três cores da marca nos dois temas (quickstart.md › Três cores e Contraste) ----------
+
+/** Cores da marca (contracts/theme-tokens.md › Constantes de marca), como o navegador as calcula. */
+export const BRAND_RGB = { navy: 'rgb(20, 27, 45)', orange: 'rgb(255, 106, 61)', sun: 'rgb(255, 194, 74)' };
+
+/**
+ * Roda NA PÁGINA: para cada cor da marca, o primeiro elemento visível sem rolar cuja cor calculada
+ * (fundo, imagem de fundo, borda com largura ou texto próprio, também em `::before`/`::after` com
+ * conteúdo) é exatamente ela, opaca. O conteúdo das `img` (logotipo, mascote, artes) não conta.
+ */
+function brandColorsInView(want) {
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const norm = (c) => {
+    const m = String(c).match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (p.length > 3 && p[3] < 1) return null;
+    return `rgb(${p[0]}, ${p[1]}, ${p[2]})`;
+  };
+  const colorsOf = (cs, ownText) => {
+    const out = [cs.backgroundColor];
+    for (const s of String(cs.backgroundImage).match(/rgba?\([^)]+\)/g) || []) out.push(s);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      if (parseFloat(cs[`border${side}Width`]) > 0 && cs[`border${side}Style`] !== 'none') out.push(cs[`border${side}Color`]);
+    }
+    if (ownText) out.push(cs.color);
+    return out.map(norm).filter(Boolean);
+  };
+  const found = {};
+  const visible = (n) => {
+    const cs = getComputedStyle(n);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+    if (n.closest('[hidden]')) return false;
+    const r = n.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+  };
+  const note = (colors, where) => {
+    for (const [k, rgb] of Object.entries(want)) if (!found[k] && colors.includes(rgb)) found[k] = where;
+  };
+  for (const n of [document.body, ...document.body.querySelectorAll('*')]) {
+    if (n.tagName === 'IMG' || n.closest('svg')) continue;
+    if (!visible(n)) continue;
+    const own = Array.from(n.childNodes).some((c) => c.nodeType === 3 && c.textContent.trim());
+    const name = `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${n.classList.length ? `.${Array.from(n.classList).join('.')}` : ''}`;
+    note(colorsOf(getComputedStyle(n), own), name);
+    for (const pseudo of ['::before', '::after']) {
+      const ps = getComputedStyle(n, pseudo);
+      if (!ps.content || ps.content === 'none' || ps.display === 'none') continue;
+      note(colorsOf(ps, false), `${name}${pseudo}`);
+    }
+  }
+  return found;
+}
+
+/** Roda NA PÁGINA: faixa da marca (`::after`) do primeiro cabeçalho visível da tela. */
+function brandStripe(sels) {
+  for (const sel of sels) {
+    const el = Array.from(document.querySelectorAll(sel)).find((n) => n.getBoundingClientRect().width > 0 && !n.closest('[hidden]'));
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    const a = getComputedStyle(el, '::after');
+    const k = (v) => Math.round(v * 10) / 10;
+    return {
+      sel,
+      on: Boolean(a.content && a.content !== 'none' && a.display !== 'none'),
+      height: parseFloat(a.height) || 0,
+      image: a.backgroundImage,
+      box: { x: k(r.left), y: k(r.top), w: k(r.width), h: k(r.height), top: a.top, bottom: a.bottom, left: a.left, right: a.right, ah: a.height },
+    };
+  }
+  return null;
+}
+
+/** Roda NA PÁGINA: mascotes visíveis do seletor e quantos estão dentro de `.mascot-halo` (com halo pintado). */
+function mascotHalos(sel) {
+  const list = Array.from(document.querySelectorAll(sel)).filter((m) => m.getBoundingClientRect().width > 0);
+  const ok = list.filter((m) => {
+    const halo = m.closest('.mascot-halo');
+    if (!halo) return false;
+    const b = getComputedStyle(halo, '::before');
+    return b.content !== 'none' && b.backgroundColor !== 'rgba(0, 0, 0, 0)';
+  });
+  return { n: list.length, ok: ok.length };
+}
+
+/** Telas da SC-003: Início, Criar sala, Entrar, lobby do host e lobby do jogador. */
+const CORES_TELAS = {
+  async inicio(page, base) {
+    await TEMA_TELAS.inicio(page, base);
+    return { head: ['.central-hero'], mascots: '.central-hero .mascot' };
+  },
+  async criar(page, base) {
+    await TEMA_TELAS.inicio(page, base);
+    await page.click('#create-room');
+    await waitView(page, 'criar');
+    await page.waitForSelector('.app-game', { timeout: 3000 }).catch(() => {});
+    return { head: ['.screen-criar .screen-head', '.screen-head'] };
+  },
+  async entrar(page, base) {
+    await openJoin(page, base); // app simulado sem salas: radar "procurando"
+    await page.waitForSelector('.radar .mascot', { timeout: 3000 }).catch(() => {});
+    return { head: ['.screen-entrar .screen-head', '.screen-head'], mascots: '.radar .mascot' };
+  },
+  async host(page, base) {
+    await TEMA_TELAS.host(page, base);
+    // Sem jogadores (sobras de outros passos), o painel mostra a espera com o mascote.
+    for (let i = 0; i < 20 && (await page.locator('.kick-btn').count()); i++) {
+      await page.locator('.kick-btn').first().click();
+      await page.locator('.confirm-actions button.danger').last().click();
+      await sleep(250);
+    }
+    await page.waitForSelector('.wait-card .mascot', { timeout: 3000 }).catch(() => {});
+    // Avisos de "saiu da sala" das sobras não entram na conta das barras fixas.
+    await page.evaluate(() => {
+      document.querySelectorAll('.toast').forEach((t) => t.remove());
+      window.scrollTo(0, 0);
+    });
+    return { head: ['.topbar'], mascots: '.wait-card .mascot' };
+  },
+  async jogador(page, base) {
+    await playerJoin(page, base, 'Cora');
+    await page.waitForSelector('.wait-card .mascot', { timeout: 3000 }).catch(() => {});
+    return { head: ['.topbar'], mascots: '.wait-card .mascot' };
+  },
+};
+
+/** Três cores sem rolar, faixa da marca, selo, halo do mascote, contraste e blocos de Criar. */
+async function temaCores(browser, base, vp) {
+  const v = vpName(vp);
+  for (const [tela, open] of Object.entries(CORES_TELAS)) {
+    const stripes = {};
+    for (const theme of ['light', 'dark']) {
+      const label = `tema cores ${tela} ${theme} ${v}`;
+      const { context, page } = await newPage(browser, base, label, vp, { app: tela === 'entrar', rooms: [], name: tela === 'host' ? 'Hostina' : 'Ana' });
+      try {
+        await withTheme(context, theme);
+        const spec = await open(page, base);
+        await sleep(150);
+        const found = await page.evaluate(brandColorsInView, BRAND_RGB);
+        for (const k of Object.keys(BRAND_RGB)) record(`${label}: ${k} visível sem rolar (SC-003)`, Boolean(found[k]), found[k] || 'nenhum elemento');
+        const s = await page.evaluate(brandStripe, spec.head);
+        stripes[theme] = s;
+        const stripeOk = s && s.on && Math.abs(s.height - 4) < 0.5 && s.image.includes(BRAND_RGB.orange) && s.image.includes(BRAND_RGB.sun);
+        record(`${label}: faixa da marca de 4 px em ${s ? s.sel : spec.head[0]} (FR-010)`, Boolean(stripeOk), s ? `${s.on ? 'com' : 'sem'} ::after, ${s.height}px, ${s.image.slice(0, 80)}` : 'cabeçalho ausente');
+        if (spec.mascots) {
+          const m = await page.evaluate(mascotHalos, spec.mascots);
+          record(`${label}: mascote dentro de .mascot-halo`, m.n > 0 && m.ok === m.n, `${m.ok}/${m.n}`);
+        }
+        if (tela === 'inicio') {
+          const badge = await page.locator('.net-badge').evaluate((n) => ({ bg: getComputedStyle(n).backgroundColor, color: getComputedStyle(n).color }));
+          record(`${label}: .net-badge com fundo --highlight e texto --highlight-ink`, badge.bg === BRAND_RGB.sun && badge.color === BRAND_RGB.navy, JSON.stringify(badge));
+        }
+        if (tela === 'criar') await criarChecks(page, label, theme);
+        const c = await checkTextContrast(page, 'body');
+        record(`${label}: contraste de todo texto visível (SC-004)`, c.pass, c.detail);
+        await commonChecks(page, label, vp);
+        await themeShot(page, `cores-${tela}`, theme, vp);
+      } finally {
+        await context.close();
+      }
+    }
+    const a = stripes.light;
+    const b = stripes.dark;
+    record(
+      `tema cores ${tela} ${v}: faixa e cabeçalho com a mesma caixa nos dois temas`,
+      Boolean(a && b && JSON.stringify(a.box) === JSON.stringify(b.box)),
+      a && b ? `${JSON.stringify(a.box)} / ${JSON.stringify(b.box)}` : 'sem leitura'
+    );
+  }
+
+  // Botão principal inativo (Início sem nome): --disabled-* com contraste ≥ 4,5:1 nos dois temas.
+  for (const theme of ['light', 'dark']) {
+    const label = `tema cores inativo ${theme} ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp, { name: '' });
+    try {
+      await withTheme(context, theme);
+      await TEMA_TELAS.inicio(page, base);
+      const loc = page.locator('#create-room');
+      const st = await loc.evaluate((n) => ({
+        disabled: n.disabled,
+        bg: getComputedStyle(n).backgroundColor,
+        color: getComputedStyle(n).color,
+        want: { bg: getComputedStyle(document.documentElement).getPropertyValue('--disabled-bg').trim(), ink: getComputedStyle(document.documentElement).getPropertyValue('--disabled-ink').trim() },
+      }));
+      const hex = (rgb) => `#${(String(rgb).match(/\d+/g) || []).slice(0, 3).map((x) => Number(x).toString(16).padStart(2, '0')).join('')}`;
+      record(`${label}: #create-room inativo com --disabled-bg/--disabled-ink`, st.disabled && hex(st.bg) === st.want.bg.toLowerCase() && hex(st.color) === st.want.ink.toLowerCase(), JSON.stringify(st));
+      const c = await buttonContrast(loc);
+      record(`${label}: contraste do inativo ≥ 4,5:1`, c.ratio >= 4.5, c.detail);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+/** Criar sala: bloco creme com borda visível no claro, selecionado com 3 pistas e botão principal. */
+async function criarChecks(page, label, theme) {
+  const r = await page.evaluate((th) => {
+    const lum = (c) => {
+      const f = (v) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    };
+    const rgb = (s) => (String(s).match(/[\d.]+/g) || []).map(Number);
+    const ratio = (a, b) => {
+      const [l1, l2] = [lum(a), lum(b)];
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const bg = rgb(getComputedStyle(document.body).backgroundColor);
+    const opaque = (c) => c.length && (c.length < 4 || c[3] >= 1);
+    // Borda visível do bloco: a cor da borda ou de um anel em box-shadow (não inset), a melhor.
+    const edge = (n) => {
+      const cs = getComputedStyle(n);
+      const cands = [];
+      if (parseFloat(cs.borderTopWidth) > 0) cands.push(cs.borderTopColor);
+      for (const part of String(cs.boxShadow).split(/,(?![^(]*\))/)) {
+        if (/inset/.test(part)) continue;
+        const m = part.match(/rgba?\([^)]+\)/);
+        const nums = part.replace(/rgba?\([^)]+\)/, '').trim().split(/\s+/).map(parseFloat);
+        // anel: deslocamentos 0, desfoque 0 e expansão > 0
+        if (m && nums.length >= 4 && nums[0] === 0 && nums[1] === 0 && nums[2] === 0 && nums[3] > 0) cands.push(m[0]);
+      }
+      let best = 0;
+      let which = '';
+      for (const c of cands) {
+        const x = rgb(c);
+        if (!opaque(x)) continue;
+        const q = ratio(x, bg);
+        if (q > best) {
+          best = q;
+          which = c;
+        }
+      }
+      return { best, which };
+    };
+    const out = {};
+    // Bloco creme: o catálogo real não tem jogo creme, então um bloco não selecionado vira creme.
+    const plain = document.querySelector('button.app-game[data-color][aria-pressed="false"]');
+    if (plain) {
+      plain.dataset.color = 'cream';
+      out.cream = edge(plain);
+    }
+    const sel = document.querySelector('button.app-game[aria-pressed="true"]');
+    if (sel) {
+      const cs = getComputedStyle(sel);
+      const check = sel.querySelector('.app-game-check');
+      const root = getComputedStyle(document.documentElement);
+      out.sel = {
+        border: cs.borderTopColor,
+        want: root.getPropertyValue('--highlight-text').trim(),
+        bgImage: cs.backgroundImage,
+        check: check ? Number(getComputedStyle(check).opacity) : 0,
+      };
+    }
+    const p = document.querySelector('#confirm-create');
+    if (p) out.primary = { bg: getComputedStyle(p).backgroundColor, color: getComputedStyle(p).color, disabled: p.disabled };
+    out.theme = th;
+    return out;
+  }, theme);
+  if (theme === 'light') {
+    record(`${label}: bloco creme com borda ≥ 3:1 contra --bg (FR-016)`, Boolean(r.cream && r.cream.best >= 3), r.cream ? `${r.cream.best.toFixed(2)}:1 (${r.cream.which})` : 'sem bloco');
+  }
+  const hex = (s) => `#${(String(s).match(/\d+/g) || []).slice(0, 3).map((x) => Number(x).toString(16).padStart(2, '0')).join('')}`;
+  record(
+    `${label}: selecionado com aria-pressed, anel --highlight-text, selo e fundo --highlight-soft`,
+    Boolean(r.sel && hex(r.sel.border) === r.sel.want.toLowerCase() && r.sel.check === 1 && /rgba\(255, 194, 74/.test(r.sel.bgImage)),
+    JSON.stringify(r.sel || null)
+  );
+  record(
+    `${label}: button.primary com --accent e texto --accent-ink`,
+    Boolean(r.primary && !r.primary.disabled && r.primary.bg === BRAND_RGB.orange && r.primary.color === BRAND_RGB.navy),
+    JSON.stringify(r.primary || null)
+  );
+}
+
+// ---------- US3 (T022): contraste, mesmo layout e QR (quickstart.md › Contraste, Mesmo layout e QR) ----------
+
+/** Troca o tema da página aberta sem recarregar (mesmo estado), pela API de `theme.js`. */
+async function setThemeNow(page, theme) {
+  await page.evaluate(async (t) => {
+    const m = await import('/js/theme.js');
+    m.setPreference(t);
+  }, theme);
+  await waitTheme(page, theme, 1000);
+  await sleep(80);
+}
+
+/** Elementos principais cujas caixas não podem mudar com o tema (SC-006). */
+const JOGOS_CAIXAS = [
+  '.topbar',
+  '#app',
+  '.host-pane',
+  '.host-game-head',
+  '.invite-card',
+  'img.qr',
+  '.join-url',
+  '.wait-card',
+  '.ball-stage',
+  '.board',
+  '.ranking',
+  '.winners',
+  '.cards',
+  '.card',
+  '.bingo-btn',
+  '.winner-banner',
+  '.bingo-celebrate .box',
+  '.match-ui',
+  '.match-status',
+  '.match-table',
+  '.velha-board',
+  '.match-list',
+  '.match-queue-list',
+  '.match-scoreboard',
+  '.offline-banner',
+  '.notice-banner',
+  '.toasts',
+  '.qr-bottom',
+  '.qr-waiting',
+  '.central .screen-head',
+  '#salas',
+  '.radar',
+  '.room-card',
+  '#scan-qr',
+  'details.other-ways',
+];
+
+/**
+ * Mesmo estado nos dois temas: troca o tema na própria página e confere contraste de todo texto
+ * visível (SC-004), estouro horizontal, caixas iguais (≤ 0,5 px, SC-006) e captura
+ * `007-jogos-<tela>-<tema>-<vp>.png`. `extra(page, theme)` roda verificações próprias da tela.
+ */
+async function bothThemes(page, tela, vp, { scope = 'body', extra = null } = {}) {
+  const v = vpName(vp);
+  const boxes = {};
+  for (const theme of ['light', 'dark']) {
+    const label = `tema jogos ${tela} ${theme} ${v}`;
+    await setThemeNow(page, theme);
+    const c = await checkTextContrast(page, scope);
+    record(`${label}: contraste de todo texto visível (SC-004)`, c.pass && c.checked > 0, c.detail);
+    const o = await checkNoHorizontalOverflow(page);
+    record(`${label}: sem estouro horizontal (SC-006)`, o.pass, o.detail);
+    boxes[theme] = await boxesOf(page, JOGOS_CAIXAS);
+    if (extra) await extra(page, theme, label);
+    await themeShot(page, `jogos-${tela}`, theme, vp);
+  }
+  const s = sameBoxes(boxes.light, boxes.dark, 0.5);
+  const n = Object.values(boxes.light).filter(Boolean).length;
+  record(`tema jogos ${tela} ${v}: mesmas caixas nos dois temas (≤ 0,5 px, SC-006)`, s.pass && n > 0, s.detail || `${n} elementos`);
+}
+
+/**
+ * Roda NA PÁGINA: desenha `img.qr` num canvas com o fundo calculado do próprio elemento (a margem
+ * clara) e decodifica com `/js/vendor/jsqr.mjs` (SC-007, parte automática).
+ */
+async function decodeQr(page) {
+  return page.evaluate(async () => {
+    const img = document.querySelector('img.qr');
+    if (!img) return { ok: false, detail: 'sem img.qr' };
+    if (!img.complete) await new Promise((r) => img.addEventListener('load', r, { once: true }));
+    const cs = getComputedStyle(img);
+    const r = img.getBoundingClientRect();
+    const pad = parseFloat(cs.paddingLeft) || 0;
+    const w = Math.round(r.width);
+    const hh = Math.round(r.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = hh;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = cs.backgroundColor;
+    ctx.fillRect(0, 0, w, hh);
+    ctx.drawImage(img, pad, pad, w - 2 * pad, hh - 2 * pad);
+    const { default: jsQR } = await import('/js/vendor/jsqr.mjs');
+    const data = ctx.getImageData(0, 0, w, hh);
+    const code = jsQR(data.data, w, hh);
+    const url = (document.querySelector('.join-url') || {}).textContent || '';
+    return {
+      ok: Boolean(code && code.data && code.data.replace(/\/$/, '') === url.trim()),
+      bg: cs.backgroundColor,
+      detail: code ? `"${code.data}" (endereço "${url.trim()}")` : 'não decodificou',
+    };
+  });
+}
+
+/** Roda NA PÁGINA: X e O com cores diferentes e ≥ 3:1 contra a casa (FR-014). */
+function velhaPieces() {
+  const lum = (c) => {
+    const f = (v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const rgb = (s) => (String(s).match(/[\d.]+/g) || []).map(Number);
+  const ratio = (a, b) => {
+    const [l1, l2] = [lum(a), lum(b)];
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const out = { a: null, b: null, worst: Infinity, cells: 0 };
+  for (const cell of document.querySelectorAll('.velha-cell.mark-a, .velha-cell.mark-b')) {
+    if (!cell.getBoundingClientRect().width) continue;
+    const cs = getComputedStyle(cell);
+    const k = cell.classList.contains('mark-a') ? 'a' : 'b';
+    out[k] = cs.color;
+    const q = ratio(rgb(cs.color), rgb(cs.backgroundColor));
+    out.worst = Math.min(out.worst, q);
+    out.cells++;
+  }
+  return { ...out, worst: out.cells ? Math.round(out.worst * 100) / 100 : null };
+}
+
+/** Roda NA PÁGINA: sinal do marcado (anel em ::after) e anel da última bola no tabuleiro do host. */
+function bingoSignals() {
+  const root = getComputedStyle(document.documentElement);
+  const marked = document.querySelector('.card .cell.marked:not(.free)');
+  let mark = null;
+  if (marked) {
+    const cs = getComputedStyle(marked);
+    const a = getComputedStyle(marked, '::after');
+    mark = { bg: cs.backgroundColor, ring: a.content !== 'none' && a.display !== 'none' ? parseFloat(a.borderTopWidth) : 0, border: cs.borderTopColor };
+  }
+  const last = document.querySelector('.board-cell.last');
+  let ring = null;
+  if (last) {
+    const cs = getComputedStyle(last);
+    ring = { width: parseFloat(cs.outlineWidth), style: cs.outlineStyle, color: cs.outlineColor, want: root.getPropertyValue('--highlight-text').trim() };
+  }
+  return { mark, ring };
+}
+
+const hexOf = (s) => `#${(String(s).match(/\d+/g) || []).slice(0, 3).map((x) => Number(x).toString(16).padStart(2, '0')).join('')}`;
+
+/** Host: sala só com quem este passo põe (remove sobras de outros passos). */
+async function hostCleanLobby(page) {
+  await endAnyGame(page);
+  for (let i = 0; i < 20 && (await page.locator('.kick-btn').count()); i++) {
+    await page.locator('.kick-btn').first().click();
+    await page.locator('.confirm-actions button.danger').last().click();
+    await sleep(250);
+  }
+}
+
+/** Host abre a janela do jogo e começa; `before(page)` mexe nas opções antes de confirmar. */
+async function hostStartGame(page, game, before = null) {
+  await page.locator('.game-card', { hasText: game }).first().click();
+  await page.waitForSelector('.modal', { timeout: 3000 });
+  if (before) await before(page);
+  await page.locator('.modal button[type=submit]').click();
+  await page.waitForSelector('.host-game', { timeout: 5000 });
+  await sleep(500);
+}
+
+/** Lobby do host (convite com QR), Bingo completo e avisos. */
+async function temaJogosBingo(browser, base, vp) {
+  const v = vpName(vp);
+  const opts = (name) => ({ name, reducedMotion: 'reduce' });
+  const host = await newPage(browser, base, `tema jogos host ${v}`, vp, opts('Hostina'));
+  const pl = await newPage(browser, base, `tema jogos jogador ${v}`, vp, opts('Bia'));
+  try {
+    const page = host.page;
+    await TEMA_TELAS.host(page, base);
+    await hostCleanLobby(page);
+    record(`tema jogos jogador ${v}: entrou na sala`, await playerJoin(pl.page, base, 'Bia'));
+    await sleep(400);
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // Lobby do host com o convite (cartão de papel) e QR decodificável nos dois temas.
+    await bothThemes(page, 'host-lobby', vp, {
+      extra: async (p, theme, label) => {
+        const q = await decodeQr(p);
+        record(`${label}: QR decodificado com jsQR (SC-007)`, q.ok, q.detail);
+        record(`${label}: QR com fundo branco (--qr-bg)`, q.bg === 'rgb(255, 255, 255)', q.bg);
+      },
+    });
+    await bothThemes(pl.page, 'jogador-lobby', vp);
+
+    // Bingo com marcação automática: sorteia até a cartela fechar, BINGO! e vencedor.
+    await hostStartGame(page, 'Bingo', async (p) => {
+      const auto = p.locator('.modal label', { hasText: 'Marcar números automaticamente' }).locator('input');
+      if (await auto.count()) await auto.check().catch(() => {});
+    });
+    const draw = page.getByRole('button', { name: /Sortear número/ });
+    for (let i = 0; i < 6; i++) {
+      await draw.click().catch(() => {});
+      await sleep(120);
+    }
+    await pl.page.waitForSelector('.bingo-player .card .cell.marked:not(.free)', { timeout: 3000 }).catch(() => {});
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await bothThemes(page, 'host-bingo', vp, {
+      extra: async (p, theme, label) => {
+        // FR-003: a Aparência continua alcançável na visão de jogo do host, em qualquer tamanho.
+        const ap = await checkVisibleWithoutScroll(p, '.topbar #appearance');
+        record(`${label}: #appearance visível na visão de jogo (FR-003)`, ap.pass, ap.detail);
+        const ts = await targetSize(p, '.topbar #appearance', 44);
+        record(`${label}: #appearance com alvo ≥ 44 px`, ts.pass, ts.detail);
+        const s = await p.evaluate(bingoSignals);
+        record(
+          `${label}: .board-cell.last com anel --highlight-text`,
+          Boolean(s.ring && s.ring.width >= 3 && s.ring.style !== 'none' && hexOf(s.ring.color) === s.ring.want.toLowerCase()),
+          JSON.stringify(s.ring)
+        );
+      },
+    });
+    await pl.page.evaluate(() => window.scrollTo(0, 0));
+    await bothThemes(pl.page, 'jogador-bingo', vp, {
+      extra: async (p, theme, label) => {
+        const s = await p.evaluate(bingoSignals);
+        record(`${label}: marcado com sinal além da cor (anel ≥ 2 px, FR-013)`, Boolean(s.mark && s.mark.ring >= 2), JSON.stringify(s.mark));
+      },
+    });
+    let ready = false;
+    for (let i = 0; i < 75 && !ready; i++) {
+      await draw.click().catch(() => {});
+      await sleep(80);
+      ready = (await pl.page.locator('.bingo-btn.ready').count()) > 0;
+    }
+    record(`tema jogos bingo ${v}: cartela fechada (BINGO! liberado)`, ready);
+    if (ready) {
+      await pl.page.locator('.bingo-btn').click();
+      await pl.page.waitForSelector('.bingo-celebrate', { timeout: 3000 }).catch(() => {});
+      await sleep(200);
+      if (await pl.page.locator('.bingo-celebrate').count()) {
+        await bothThemes(pl.page, 'jogador-bingo-celebracao', vp, {
+          scope: '.bingo-celebrate',
+          extra: async (p, theme, label) => {
+            const m = await p.evaluate(mascotHalos, '.bingo-celebrate-stack .mascot');
+            record(`${label}: mascote "comemorando" dentro de .mascot-halo (US2)`, m.n > 0 && m.ok === m.n, `${m.ok}/${m.n}`);
+          },
+        });
+      }
+      await pl.page.evaluate(() => document.querySelectorAll('.bingo-celebrate, .confetti').forEach((n) => n.remove()));
+      await pl.page.evaluate(() => window.scrollTo(0, 0));
+      await bothThemes(pl.page, 'jogador-bingo-vencedor', vp);
+      await page.evaluate(() => document.querySelectorAll('.bingo-celebrate, .confetti').forEach((n) => n.remove()));
+      await page.locator('.winners').scrollIntoViewIfNeeded().catch(() => {});
+      await bothThemes(page, 'host-bingo-vencedor', vp);
+    }
+
+    // Avisos: sucesso e erro no host (toast) e conexão perdida no jogador.
+    await page.evaluate(async () => {
+      const m = await import('/js/ui.js');
+      m.toast('Tudo certo por aqui', 'success', 8000);
+      m.toast('Algo deu errado', 'error', 8000);
+    });
+    await sleep(250);
+    await bothThemes(page, 'aviso-toast', vp, { scope: '.toasts' });
+    await pl.page.evaluate(() => {
+      const b = document.querySelector('.offline-banner');
+      if (b) b.hidden = false;
+      window.scrollTo(0, 0);
+    });
+    await bothThemes(pl.page, 'aviso-conexao-perdida', vp, { scope: '.offline-banner' });
+    await pl.page.evaluate(() => {
+      const b = document.querySelector('.offline-banner');
+      if (b) b.hidden = true;
+    });
+
+    // Removido: o host remove o jogador (no navegador, volta à entrada com a mensagem).
+    await endAnyGame(page);
+    await hostCleanLobby(page);
+    await pl.page.waitForFunction(() => /removido/i.test(document.body.textContent), null, { timeout: 4000 }).catch(() => {});
+    record(`tema jogos aviso removido ${v}: mensagem na tela do jogador`, await pl.page.evaluate(() => /removido/i.test(document.body.textContent)));
+    await pl.page.evaluate(() => window.scrollTo(0, 0));
+    await bothThemes(pl.page, 'aviso-removido', vp);
+  } finally {
+    await host.context.close();
+    await pl.context.close();
+  }
+
+  // Sala encerrada e removido, no Início do app (aviso fixo).
+  for (const aviso of ['closed', 'kicked']) {
+    const { context, page } = await newPage(browser, base, `tema jogos aviso ${aviso} ${v}`, vp, { reducedMotion: 'reduce' });
+    try {
+      await page.goto(`${base}${PAGES.central}?aviso=${aviso}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.notice-banner', { timeout: 4000 }).catch(() => {});
+      record(`tema jogos aviso ${aviso} ${v}: aviso na tela`, (await page.locator('.notice-banner').count()) === 1);
+      await bothThemes(page, `aviso-${aviso === 'closed' ? 'sala-encerrada' : 'removido-app'}`, vp);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Leitor de QR simulado (sem câmera: espera/erro sobre o fundo preto do leitor).
+  {
+    const { context, page } = await newPage(browser, base, `tema jogos leitor-qr ${v}`, vp, { reducedMotion: 'reduce' });
+    try {
+      await TEMA_TELAS.inicio(page, base);
+      await page.evaluate(async () => {
+        const m = await import('/js/qr-scanner.js');
+        m.openScanner({ accept: () => false });
+      });
+      await page.waitForSelector('.qr-scanner', { timeout: 3000 }).catch(() => {});
+      await sleep(600);
+      if (await page.locator('.qr-scanner').count()) await bothThemes(page, 'leitor-qr', vp, { scope: '.qr-scanner' });
+      else record(`tema jogos leitor-qr ${v}: abriu`, false);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+/** Jogo da Velha: várias mesas, vez, espectador, vitória, revanche, placar, computador e fila. */
+async function temaJogosVelha(browser, base, vp) {
+  const v = vpName(vp);
+  const names = ['Bia', 'Caio', 'Dani', 'Edu', 'Fábio'];
+  const host = await newPage(browser, base, `tema velha host ${v}`, vp, { name: 'Hostina', reducedMotion: 'reduce' });
+  const players = [];
+  try {
+    const page = host.page;
+    await TEMA_TELAS.host(page, base);
+    await hostCleanLobby(page);
+    for (const n of names) {
+      const p = await newPage(browser, base, `tema velha ${n} ${v}`, vp, { name: n, reducedMotion: 'reduce' });
+      players.push({ name: n, ...p });
+      await playerJoin(p.page, base, n);
+    }
+    await sleep(500);
+    await hostStartGame(page, 'Jogo da Velha');
+    await page.locator('.host-pane').getByRole('button', { name: 'Começar rodada' }).click();
+    await sleep(900);
+    const boards = async (p) => p.page.locator('.match-ui .velha-board').count();
+    const seated = [];
+    const benched = [];
+    // Quem ficou de fora vê o aviso (e pode assistir a uma mesa automaticamente).
+    for (const p of players) ((await p.page.evaluate(() => /ficou de fora/i.test(document.body.textContent))) ? benched : seated).push(p);
+    record(`tema velha ${v}: duas mesas e um de fora`, seated.length === 4 && benched.length === 1, `${seated.length} sentados, ${benched.length} de fora`);
+
+    // Espectador: quem ficou de fora assiste a uma mesa.
+    const spec = benched[0];
+    if (spec) {
+      await spec.page.getByRole('button', { name: 'Assistir' }).first().click().catch(() => {});
+      await spec.page.waitForSelector('.velha-board', { timeout: 3000 }).catch(() => {});
+    }
+
+    // Vez: quem joga primeiro em cada mesa (tabuleiro jogável).
+    const turnPage = [];
+    for (const p of seated) if (await p.page.locator('.velha-board.playable').count()) turnPage.push(p);
+    if (turnPage[0]) {
+      await turnPage[0].page.evaluate(() => window.scrollTo(0, 0));
+      await bothThemes(turnPage[0].page, 'velha-vez', vp, {
+        extra: async (p, theme, label) => {
+          const r = await p.evaluate(() => {
+            const t = document.querySelector('.match-turn');
+            return t ? { text: t.textContent.trim(), icon: Boolean(t.querySelector('svg.ic')) } : null;
+          });
+          record(`${label}: "sua vez" com ícone além da cor (FR-013)`, Boolean(r && r.icon), JSON.stringify(r));
+        },
+      });
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await bothThemes(page, 'host-varias-mesas', vp);
+
+    const pieces = async (p, theme, label) => {
+      const r = await p.evaluate(velhaPieces);
+      record(
+        `${label}: X e O com cores diferentes e ≥ 3:1 contra a casa (FR-014)`,
+        Boolean(r.a && r.b && r.a !== r.b && r.worst >= 3),
+        JSON.stringify(r)
+      );
+    };
+    // X faz a linha de cima nas duas mesas: X 0, O 3, X 1, O 4, X 2.
+    for (const cell of [0, 3, 1, 4, 2]) {
+      if (cell === 2 && spec) {
+        // Espectador com X e O no tabuleiro, antes da jogada final (a rodada termina com ela).
+        await spec.page.getByRole('button', { name: 'Assistir' }).first().click().catch(() => {});
+        await sleep(400);
+        await spec.page.evaluate(() => window.scrollTo(0, 0));
+        await bothThemes(spec.page, 'velha-espectador', vp, { extra: pieces });
+      }
+      const movers = [];
+      for (const p of seated) if (await p.page.locator('.velha-board.playable').count()) movers.push(p);
+      for (const p of movers) await p.page.locator(`.velha-board.playable .velha-cell[data-cell="${cell}"]`).click().catch(() => {});
+      await sleep(500);
+    }
+    const winner = [];
+    for (const p of seated) if ((await p.page.locator('.velha-cell.win').count()) === 3) winner.push(p);
+    record(`tema velha ${v}: linha vencedora nas mesas`, winner.length >= 2, `${winner.length} páginas com 3 casas .win`);
+    if (winner[0]) {
+      await winner[0].page.evaluate(() => window.scrollTo(0, 0));
+      await bothThemes(winner[0].page, 'velha-vitoria', vp, { extra: pieces });
+      // Revanche: o vencedor pede; o adversário vê o convite.
+      await winner[0].page.getByRole('button', { name: /^Revanche$/ }).first().click().catch(() => {});
+      await sleep(500);
+      let other = null;
+      for (const p of seated) if (!other && p !== winner[0] && (await p.page.getByRole('button', { name: /Aceitar revanche/ }).count())) other = p;
+      record(`tema velha ${v}: adversário vê o convite de revanche`, Boolean(other));
+      if (other) {
+        await other.page.evaluate(() => window.scrollTo(0, 0));
+        await bothThemes(other.page, 'velha-revanche', vp, { extra: pieces });
+      }
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await bothThemes(page, 'host-placar', vp, {
+      extra: async (p, theme, label) => record(`${label}: placar da sessão na tela`, (await p.locator('.match-scoreboard').count()) > 0),
+    });
+
+    // Contra o computador: quem ficou de fora joga uma partida.
+    if (spec) {
+      await spec.page.getByRole('button', { name: 'Jogar contra o computador' }).first().click().catch(() => {});
+      const boardOk = await spec.page
+        .waitForSelector('.velha-board.playable', { timeout: 4000 })
+        .then(() => true)
+        .catch(() => false);
+      record(`tema velha ${v}: tabuleiro contra o computador jogável`, boardOk);
+      // Primeira casa livre (o computador pode ter começado e ocupado o centro).
+      const clickErr = boardOk
+        ? await spec.page
+            .locator('.velha-board.playable .velha-cell:not([disabled])')
+            .first()
+            .click({ timeout: 3000 })
+            .then(() => '')
+            .catch((e) => String(e.message).split(/\r?\n/)[0])
+        : 'sem tabuleiro';
+      record(`tema velha ${v}: jogada contra o computador`, !clickErr, clickErr);
+      // Espera o computador responder (pensa 400–900 ms, mais a ida e volta), sem tempo fixo.
+      await spec.page
+        .waitForFunction(() => document.querySelector('.velha-cell.mark-a') && document.querySelector('.velha-cell.mark-b'), null, { timeout: 5000 })
+        .catch(() => {});
+      await spec.page.evaluate(() => window.scrollTo(0, 0));
+      await bothThemes(spec.page, 'velha-computador', vp, { extra: pieces });
+    }
+
+    // Fila do "quem ganha fica": encerra a rodada (se ainda houver), troca o modo e começa.
+    const endBtn = page.locator('.host-pane').getByRole('button', { name: 'Encerrar rodada' });
+    if (await endBtn.isVisible().catch(() => false)) {
+      await endBtn.click();
+      await page.locator('.confirm-actions button').last().click().catch(() => {});
+      await sleep(500);
+    }
+    await page.evaluate(() => {
+      const sel = document.querySelector('.host-pane select[name="mode"]');
+      if (sel) {
+        sel.value = 'queue';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    await sleep(500);
+    await page.locator('.host-pane').getByRole('button', { name: /Começar rodada|Nova rodada/ }).first().click().catch(() => {});
+    await page.waitForSelector('.match-queue-list', { timeout: 4000 }).catch(() => {});
+    record(`tema velha ${v}: fila na tela do host`, (await page.locator('.match-queue-list li').count()) > 0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await bothThemes(page, 'host-fila', vp);
+    const queued = [];
+    for (const p of players) if (!(await boards(p)) && (await p.page.locator('.match-queue-list').count())) queued.push(p);
+    if (queued[0]) {
+      await queued[0].page.evaluate(() => window.scrollTo(0, 0));
+      await bothThemes(queued[0].page, 'jogador-fila', vp);
+    }
+    await endAnyGame(page);
+    await hostCleanLobby(page);
+  } finally {
+    await host.context.close();
+    for (const p of players) await p.context.close();
+  }
+}
+
+// ---------- US4 (T030): color-scheme e theme-color acompanham o tema (FR-019) ----------
+
+/** `--bg` de cada tema em hexadecimal (contracts/theme-tokens.md). */
+const THEME_HEX = { light: '#f4f1ea', dark: '#141b2d' };
+
+/** Roda NA PÁGINA: `color-scheme` calculado, `theme-color` e `--bg` calculado. */
+function barsState() {
+  const de = document.documentElement;
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  const norm = (s) => {
+    const t = String(s || '').trim().toLowerCase();
+    const m = t.match(/^#([0-9a-f]{3})$/);
+    return m ? `#${m[1].split('').map((c) => c + c).join('')}` : t;
+  };
+  return {
+    theme: de.getAttribute('data-theme'),
+    scheme: getComputedStyle(de).colorScheme,
+    meta: metas.length ? norm(metas[0].getAttribute('content')) : null,
+    metas: metas.length,
+    bg: norm(getComputedStyle(de).getPropertyValue('--bg')),
+  };
+}
+
+/** Central, host e jogador: nos dois temas gravados e depois de trocar pela Aparência. */
+async function temaBarras(browser, base, vp) {
+  const v = vpName(vp);
+  const telas = {
+    inicio: (page) => TEMA_TELAS.inicio(page, base),
+    host: (page) => TEMA_TELAS.host(page, base),
+    jogador: (page) => playerJoin(page, base, 'Gil'),
+  };
+  const check = (label, st, theme) =>
+    record(
+      `${label}: color-scheme ${theme} e theme-color = --bg (FR-019)`,
+      st.theme === theme && st.scheme === theme && st.metas === 1 && st.meta === st.bg && st.bg === THEME_HEX[theme],
+      JSON.stringify(st)
+    );
+  for (const [tela, open] of Object.entries(telas)) {
+    for (const theme of ['light', 'dark']) {
+      const label = `tema barras ${tela} ${theme} ${v}`;
+      const { context, page } = await newPage(browser, base, label, vp, { name: tela === 'host' ? 'Hostina' : 'Gil' });
+      try {
+        await withTheme(context, theme);
+        await open(page);
+        check(label, await page.evaluate(barsState), theme);
+        // Troca pela Aparência: os dois acompanham sem recarregar.
+        const other = theme === 'light' ? 'dark' : 'light';
+        await page.locator('#appearance').first().click();
+        const group = page.locator('div.theme-options[role="radiogroup"]');
+        await group.waitFor({ timeout: 2000 }).catch(() => {});
+        await group.locator(`[data-pref="${other}"]`).click();
+        await waitTheme(page, other, 1000);
+        await page.keyboard.press('Escape');
+        check(`${label} → ${other} pela Aparência`, await page.evaluate(barsState), other);
+        // O jogador sai da sala (não fica de sobra para os passos seguintes).
+        if (tela === 'jogador') {
+          await page.locator('#leave').click().catch(() => {});
+          await page.locator('.confirm-actions button').last().click({ timeout: 1500 }).catch(() => {});
+          await sleep(300);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  }
+}
+
+// ---------- Polish (T039): Entrar nas três fases, nos dois temas ----------
+
+/**
+ * Entrar (app simulado): `searching` (radar), `empty` (sem salas, QR como ação principal) e `found`
+ * (cartões das salas), cada fase nos dois temas pela mesma página (`bothThemes`: contraste, estouro,
+ * caixas iguais e capturas `007-jogos-entrar-<fase>-<tema>-<vp>.png`).
+ */
+async function temaEntrar(browser, base, vp) {
+  const v = vpName(vp);
+  const phase = (page) => page.evaluate(() => (document.querySelector('#salas') || {}).dataset?.phase || '');
+  {
+    const label = `tema entrar sem salas ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true, rooms: [] });
+    try {
+      const t0 = await openJoin(page, base);
+      await sleep(500); // entrada suave do radar
+      record(`${label}: fase "searching"`, (await phase(page)) === 'searching', await phase(page));
+      await bothThemes(page, 'entrar-buscando', vp, { scope: '.central' });
+      const reached = await page
+        .waitForFunction(() => (document.querySelector('#salas') || {}).dataset?.phase === 'empty', null, { timeout: Math.max(0, EMPTY_DEADLINE_MS - (Date.now() - t0)), polling: 200 })
+        .then(
+          () => true,
+          () => false
+        );
+      record(`${label}: fase "empty" em ≤ 12 s`, reached, await phase(page));
+      await sleep(400); // entrada suave da fase
+      await bothThemes(page, 'entrar-vazio', vp, { scope: '.central' });
+    } finally {
+      await context.close();
+    }
+  }
+  {
+    const label = `tema entrar com salas ${v}`;
+    const { context, page } = await newPage(browser, base, label, vp, { app: true });
+    try {
+      await openJoin(page, base);
+      await page.locator('.room-card').first().waitFor({ timeout: 6000 }).catch(() => {});
+      await page.waitForFunction(() => (document.querySelector('#salas') || {}).dataset?.phase === 'found', null, { timeout: 3000 }).catch(() => {});
+      await sleep(400); // entrada suave da lista
+      record(`${label}: fase "found"`, (await phase(page)) === 'found', await phase(page));
+      await bothThemes(page, 'entrar-salas', vp, { scope: '.central' });
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+/** Passos que bastam numa viewport só (a primeira da lista): não dependem do tamanho da tela. */
+const TEMA_UMA_VEZ = new Set([temaPrimeiroQuadro, temaBarras]);
+
+async function tema(browser, base) {
+  const list = arg('vp') ? viewports : TEMA_VIEWPORTS;
+  // --passos temaJogosBingo,temaBarras: só esses passos (para depurar um trecho da suíte).
+  const passos = arg('passos') ? new Set(String(arg('passos')).split(',').map((x) => x.trim())) : null;
+  for (const vp of list) {
+    for (const step of [temaBase, temaPrimeiroQuadro, temaBotao, temaTroca, temaCores, temaJogosBingo, temaJogosVelha, temaBarras, temaEntrar]) {
+      if (TEMA_UMA_VEZ.has(step) && vp !== list[0]) continue;
+      if (passos && !passos.has(step.name)) continue;
+      try {
+        await step(browser, base, vp);
+      } catch (err) {
+        record(`tema ${step.name} ${vpName(vp)}: execução`, false, err.message.split('\n')[0]);
+      }
+    }
+  }
+}
+
+suites.tema = tema;
+
 // ---------- execução ----------
 
 /** Suítes que rodam uma vez só (viewport próprio). */
-const ONCE = new Set(['catalog', 'history', 'rotation', 'polimento']);
+const ONCE = new Set(['catalog', 'history', 'rotation', 'polimento', 'tema']);
 
 async function main() {
   const watchdog = setTimeout(() => {
@@ -2166,13 +3663,20 @@ async function main() {
     for (const suite of SUITES) {
       if (!only.has(suite)) continue;
       const list = ONCE.has(suite) ? [null] : viewports;
-      for (const vp of list) {
-        try {
-          await suites[suite](browser, server.base, vp);
-        } catch (err) {
-          record(`${suite}${vp ? ` ${vpName(vp)}` : ''}: execução`, false, err.message.split('\n')[0]);
+      // As suítes anteriores à 007 rodam em cada tema de `--temas`; a `tema` cuida do próprio tema.
+      const themes = suite === 'tema' ? [null] : RUN_THEMES;
+      for (const theme of themes) {
+        RUN_THEME = theme;
+        if (theme) console.log(`\n== ${suite} · juntaai.theme = '${theme}' ==`);
+        for (const vp of list) {
+          try {
+            await suites[suite](browser, server.base, vp);
+          } catch (err) {
+            record(`${suite}${vp ? ` ${vpName(vp)}` : ''}: execução`, false, err.message.split('\n')[0]);
+          }
         }
       }
+      RUN_THEME = null;
     }
     record('sem erros de página', !pageErrors.length, pageErrors.slice(0, 5).join(' | '));
     const failed = results.filter((r) => !r.pass);

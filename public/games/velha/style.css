@@ -1,4 +1,5 @@
-/* Jogo da Velha — estilos do tabuleiro (identidade JuntaAí, feature 004: --navy, --orange, --sun, --cream).
+/* Jogo da Velha — estilos do tabuleiro. Só tokens de contracts/theme-tokens.md (feature 007):
+   tabuleiro --board*, X --piece-a, O --piece-b; X e O também diferem pela forma (FR-014).
    A interface de mesas comum (placar, fila, mesas) fica em /css/app.css › Base de partidas. */
 
 .velha-board {
@@ -9,8 +10,8 @@
   display: grid;
   gap: var(--gap);
   padding: var(--gap);
-  background: var(--navy-2, #222b42);
-  border: 1px solid var(--line, #36405e);
+  background: var(--board);
+  border: 1px solid var(--board-line);
   border-radius: 18px;
 }
 
@@ -29,9 +30,9 @@
   height: auto;
   padding: 0;
   border-radius: 14px;
-  border: 1px solid var(--line, #36405e);
-  background: var(--bg-2, #1a2236);
-  color: var(--cream, #f4f1ea);
+  border: 1px solid var(--board-line);
+  background: var(--board-cell);
+  color: var(--text);
   font-family: var(--font-display);
   font-weight: 600;
   font-size: clamp(30px, 11vw, 64px);
@@ -39,8 +40,8 @@
 }
 
 .velha-board.playable .velha-cell:not(:disabled) {
-  background: var(--card-2, #2c3653);
-  border-color: color-mix(in srgb, var(--sun, #ffc24a) 45%, var(--line, #36405e));
+  /* casa jogável: borda forte (≥ 3:1), além do cursor e do foco */
+  border-color: var(--line-strong);
 }
 
 .velha-cell:disabled {
@@ -49,11 +50,11 @@
 }
 
 .velha-cell.mark-a {
-  color: var(--orange, #ff6a3d);
+  color: var(--piece-a);
 }
 
 .velha-cell.mark-b {
-  color: var(--sun, #ffc24a);
+  color: var(--piece-b);
 }
 
 .velha-cell.pending {
@@ -65,8 +66,8 @@
 }
 
 .velha-cell.win {
-  background: color-mix(in srgb, var(--sun, #ffc24a) 22%, var(--bg-2, #1a2236));
-  border-color: var(--sun, #ffc24a);
+  background: var(--board-win);
+  border-color: var(--highlight-text);
 }
 
 /* Deu velha: todas as casas apagadas por igual (ninguém completou uma linha). */
@@ -94,7 +95,8 @@
   }
 
   .velha-cell {
-    transition: background-color 160ms ease, border-color 160ms ease, opacity 200ms ease;
+    /* sem transição de cor: a troca de tema é instantânea (007, research.md › Decisão 12) */
+    transition: opacity 200ms ease;
   }
 }
 

@@ -53,13 +53,15 @@ export function $(sel, root = document) {
   return root.querySelector(sel);
 }
 
-/** Avatar redondo com a inicial e uma cor estável derivada do nome. */
+/**
+ * Avatar redondo com a inicial e uma cor estável derivada do nome: o hash escolhe uma das 6 classes
+ * `.av0` … `.av5` (tokens `--avatar-1` … `--avatar-6`, contracts/theme-tokens.md da 007).
+ */
 export function avatar(name) {
   let hash = 0;
   for (const ch of String(name)) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-  const hue = hash % 360;
   const initial = Array.from(String(name).trim())[0] || '?';
-  return h('span.avatar', { style: { background: `hsl(${hue} 80% 70%)` }, 'aria-hidden': 'true' }, initial.toUpperCase());
+  return h(`span.avatar.av${hash % 6}`, { 'aria-hidden': 'true' }, initial.toUpperCase());
 }
 
 /** Logotipo (SVG em /icons/icon.svg). */

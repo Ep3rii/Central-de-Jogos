@@ -14,7 +14,7 @@ Esperado: todos passam, incluindo:
 
 - `tests/theme.test.js`: `parsePreference` (válidos, vazio, lixo, valor futuro → `auto`);
   `resolveTheme` na tabela completa (inclui `systemDark = null` → claro); `preferenceFromUrl`
-  (`?theme=dark`, `?theme=auto` ignorado, inválido); leitura e escrita com `localStorage` que lança,
+  (`?theme=dark`, `?theme=auto` aceito e gravado, inválido); leitura e escrita com `localStorage` que lança,
   com só `sessionStorage` e sem nenhum (nunca lança); **paridade**: `theme-boot.js` rodado em
   `node:vm` dá o mesmo `data-theme`, `data-theme-pref`, `colorScheme`, fundo e `theme-color` que
   `resolveTheme` para toda a matriz, inclusive com `window.__juntaaiSystemDark` e com erro forçado
@@ -73,7 +73,11 @@ Garantias novas da suíte `tema` (capturas `007-<tela>-<tema>-<vp>.png` em `test
   jogador que entra na mesma sala só pelo navegador (QR pela câmera) começa em Automático.
 6. **Android 8** (sem modo escuro do sistema): Automático = claro; Claro e Escuro funcionam; se o
    WebView não tiver os recursos do `androidx.webkit`, as barras ficam no padrão do sistema (aceito).
-7. **Reduzir movimento** ligado: a troca de tema é instantânea (como sempre nesta feature).
+7. **Girar a tela com escolha manual** (sistema claro, escolha Escuro; e o inverso): girar o aparelho
+   (retrato ↔ paisagem) no Início e na sala: os ícones das barras continuam legíveis (claros no
+   escuro, escuros no claro), sem voltar ao modo do sistema. Repetir em Automático depois de trocar o
+   modo do sistema com o app aberto.
+8. **Reduzir movimento** ligado: a troca de tema é instantânea (como sempre nesta feature).
 
 ## Manual — 2 aparelhos reais (SC-007, SC-008, SC-009)
 

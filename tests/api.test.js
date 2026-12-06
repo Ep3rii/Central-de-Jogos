@@ -371,3 +371,21 @@ test('endereço digitado: IP, IP:porta e URL', () => {
   assert.equal(playerUrl('http://1.2.3.4:8080/', { name: 'Ana Maria', app: true }), 'http://1.2.3.4:8080/?app=1&name=Ana+Maria');
   assert.equal(playerUrl('/', {}), '/');
 });
+
+test('playerUrl leva o tema escolhido, inclusive o Automático (007)', () => {
+  const base = 'http://1.2.3.4:8080/';
+  assert.equal(playerUrl(base, { name: 'Ana', app: true, theme: 'dark' }), `${base}?app=1&name=Ana&theme=dark`);
+  assert.equal(playerUrl(base, { name: 'Ana', app: true, theme: 'light' }), `${base}?app=1&name=Ana&theme=light`);
+  assert.equal(playerUrl('/', { theme: 'dark' }), '/?theme=dark');
+  assert.equal(playerUrl('/', { name: 'Bia', theme: 'light' }), '/?name=Bia&theme=light');
+  // Automático também vai na URL: a sala que guardou Claro/Escuro volta a seguir o aparelho.
+  assert.equal(playerUrl(base, { name: 'Ana', app: true, theme: 'auto' }), `${base}?app=1&name=Ana&theme=auto`);
+  assert.equal(playerUrl('/', { theme: 'auto' }), '/?theme=auto');
+  for (const theme of [undefined, null, '', 'Dark', 'Auto', 'blue', 1, {}]) {
+    assert.equal(playerUrl(base, { name: 'Ana', app: true, theme }), `${base}?app=1&name=Ana`, String(theme));
+    assert.equal(playerUrl('/', { theme }), '/', String(theme));
+  }
+  // Casos anteriores à 007 continuam iguais.
+  assert.equal(playerUrl(base, { name: 'Ana Maria', app: true }), `${base}?app=1&name=Ana+Maria`);
+  assert.equal(playerUrl(base), base);
+});

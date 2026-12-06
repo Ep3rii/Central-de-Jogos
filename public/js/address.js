@@ -45,11 +45,17 @@ export function parseAddress(raw) {
   return { host, port, base: `http://${host}${port === 80 ? '' : `:${port}`}/` };
 }
 
-/** URL da tela do jogador servida pelo host, já com o nome e o modo app. */
-export function playerUrl(base, { name, app } = {}) {
+/**
+ * URL da tela do jogador servida pelo host, já com o nome, o modo app e o tema escolhido.
+ * `theme` entra sempre que é `auto`, `light` ou `dark`: assim a volta ao Automático também chega à
+ * sala que já guardou Claro ou Escuro (specs/007-tema-claro-escuro/contracts/appearance-ui.md ›
+ * URL do jogador).
+ */
+export function playerUrl(base, { name, app, theme } = {}) {
   const qs = new URLSearchParams();
   if (app) qs.set('app', '1');
   if (name) qs.set('name', name);
+  if (theme === 'auto' || theme === 'light' || theme === 'dark') qs.set('theme', theme);
   const q = qs.toString();
   return q ? `${base}?${q}` : base;
 }

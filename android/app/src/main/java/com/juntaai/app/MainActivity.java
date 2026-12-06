@@ -29,9 +29,10 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Custom plugins must be registered before the bridge is created in super.onCreate.
         registerPlugin(LocalServerPlugin.class);
+        registerPlugin(ThemeBridge.class);
         super.onCreate(savedInstanceState);
-        // Dark UI: light status/navigation bar icons over a transparent bar.
-        EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
+        // Transparent bars; icons follow the system mode until the page reports its theme (ThemeBridge).
+        EdgeToEdge.enable(this, SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT));
         requestLocalNetworkIfNeeded();
     }
 

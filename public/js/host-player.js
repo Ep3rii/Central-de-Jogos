@@ -50,7 +50,7 @@ export function createHostPlayer({ root, onChange, persist = true }) {
     if (hasGame) return;
     fill(
       waiting,
-      mascot('mascot', 'esperando'),
+      mascot('mascot', 'esperando', { halo: true }),
       h('p', null, me ? `Você está na sala como ${me.name}.` : 'Entrando na sala…'),
       h('p.muted.small', null, 'Quando o jogo começar, sua tela de jogo aparece aqui.')
     );

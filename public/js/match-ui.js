@@ -590,7 +590,8 @@ export function createMatchUI(root, api, { createBoard, texts = {} } = {}) {
     card.el.classList.toggle('finished', Boolean(table.outcome));
     card.el.classList.toggle('demo', table.kind === 'demo');
     card.el.classList.toggle('cpu-thinking', inProgress(table) && Boolean(table.seats[table.turn] && table.seats[table.turn].cpuLevel));
-    card.el.classList.toggle('my-turn', mySeat !== null && inProgress(table) && table.turn === mySeat);
+    const myTurn = mySeat !== null && inProgress(table) && table.turn === mySeat;
+    card.el.classList.toggle('my-turn', myTurn);
     fill(card.seatsEl, table.seats.map((s, i) => [i ? h('span.match-vs', null, '×') : null, seatChip(table, s, mySeat)]));
 
     let turn = table.outcome ? outcomeText(table, mySeat, texts) : turnText(table, mySeat);
@@ -602,13 +603,15 @@ export function createMatchUI(root, api, { createBoard, texts = {} } = {}) {
     const iWon = mySeat !== null && Boolean(table.outcome) && table.outcome.reason !== 'aborted' && table.outcome.winner === mySeat;
     // Só reescreve quando muda: cada atualização da sala redesenha o cartão, e um mascote novo
     // repetiria o pulo (e a região "viva" anunciaria o resultado de novo).
-    const sig = `${iWon}|${turn}`;
+    // "Sua vez" (007, FR-013): além do preenchimento amarelo-sol, um ícone de jogada.
+    const sig = `${iWon}|${myTurn}|${turn}`;
     if (card.sig !== sig) {
       card.sig = sig;
       if (iWon) {
-        card.winMascot = card.winMascot || mascot('mascot match-win-mascot', 'comemorando');
+        card.winMascot = card.winMascot || mascot('mascot match-win-mascot', 'comemorando', { halo: true });
         fill(card.turnEl, card.winMascot, h('span', null, turn));
-      } else card.turnEl.textContent = turn;
+      } else if (myTurn) fill(card.turnEl, icon('play'), h('span', null, turn));
+      else card.turnEl.textContent = turn;
     }
     card.turnEl.classList.toggle('result', Boolean(table.outcome));
     card.turnEl.classList.toggle('won', iWon);

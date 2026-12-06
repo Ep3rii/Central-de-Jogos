@@ -37,6 +37,8 @@ const PATHS = {
   hourglass: '<path d="M7 4h10M7 20h10"/><path d="M8 4c0 4 8 4 8 8s-8 4-8 8M16 4c0 4-8 4-8 8s8 4 8 8"/>',
   back: '<path d="M19 12H6M11.5 6L5.5 12l6 6"/>',
   edit: '<path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/><path d="M13.5 7.5l3 3"/>',
+  // Aparência (007): disco dividido — metade sol (raios à esquerda), metade lua (cheia à direita).
+  theme: '<circle cx="12" cy="12" r="5"/><path d="M12 7a5 5 0 0 1 0 10z" fill="currentColor"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M5.3 5.3l1.4 1.4M5.3 18.7l1.4-1.4"/>',
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -73,17 +75,26 @@ export const MASCOT_POSES = {
 /**
  * Mascote do JuntaAí (img decorativa) com a classe `pose-<pose>`.
  * Pose desconhecida ou ausente = 'padrao'.
+ * Com `{ halo: true }` (feature 007, FR-010), a arte vem dentro de `span.mascot-halo`, que pinta atrás
+ * dela um disco `--halo-fill` com anel `--halo-ring` (a arte e as poses não mudam).
  * @param {string} [cls]
  * @param {keyof typeof MASCOT_POSES} [pose]
+ * @param {{ halo?: boolean }} [opts]
+ * @returns {HTMLElement} a `img`, ou o `span.mascot-halo` que a contém
  */
-export function mascot(cls = 'mascot', pose = 'padrao') {
+export function mascot(cls = 'mascot', pose = 'padrao', { halo = false } = {}) {
   const key = Object.prototype.hasOwnProperty.call(MASCOT_POSES, pose) ? pose : 'padrao';
   const img = document.createElement('img');
   img.className = `${cls || 'mascot'} pose-${key}`;
   img.src = `/icons/${MASCOT_POSES[key]}`;
   img.alt = '';
   img.setAttribute('aria-hidden', 'true');
-  return img;
+  if (!halo) return img;
+  const wrap = document.createElement('span');
+  wrap.className = 'mascot-halo';
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.append(img);
+  return wrap;
 }
 
 /**

@@ -3,6 +3,12 @@ import { h, clear, fill, toast, setStatus, vibrate, avatar, confirmDialog } from
 import { icon, mascot } from './icons.js';
 import { post, getInfo, connect } from './net.js';
 import { createGameSlot } from './games.js';
+import { initTheme } from './theme.js';
+import { appearanceButton } from './appearance.js';
+
+// 007: tema da página (o theme-boot.js já aplicou o ?theme= da URL) e Aparência antes de Sair.
+initTheme();
+document.getElementById('leave').before(appearanceButton());
 
 const app = document.getElementById('app');
 const topbar = document.getElementById('topbar');
@@ -17,7 +23,8 @@ const params = new URLSearchParams(location.search);
 if (params.get('app') === '1') sessionStorage.setItem(APP_FLAG, '1');
 const appMode = sessionStorage.getItem(APP_FLAG) === '1';
 const prefillName = (params.get('name') || '').trim().slice(0, 20);
-if (params.has('app') || params.has('name')) history.replaceState(null, '', location.pathname);
+// `theme` (007) também sai da barra de endereço; nada recarrega.
+if (params.has('app') || params.has('name') || params.has('theme')) history.replaceState(null, '', location.pathname);
 
 let pid = localStorage.getItem(PID);
 let me = null;
@@ -88,10 +95,10 @@ function showJoin(message) {
     h(
       'div.hero',
       null,
-      mascot(),
+      mascot('mascot', 'padrao', { halo: true }),
       h('h1.wordmark', null, 'Junta', h('span', null, 'Aí')),
       h('p.muted', null, 'Diga como a galera te chama e entre na sala.'),
-      message ? h('p', { role: 'alert', style: { color: 'var(--accent)' } }, message) : null,
+      message ? h('p', { role: 'alert', style: { color: 'var(--accent-text)' } }, message) : null,
       form,
       appMode
         ? h('button.block', { type: 'button', style: { marginTop: '12px' }, onclick: () => location.replace(CENTRAL_URL) }, icon('home'), 'Voltar à central')
@@ -192,7 +199,7 @@ function renderLobby() {
     h(
       'section.panel.wait-card',
       null,
-      mascot('mascot', 'esperando'),
+      mascot('mascot', 'esperando', { halo: true }),
       h('h2', { style: { justifyContent: 'center' } }, `Olá, ${me.name}!`),
       h('p.muted', null, lobby.hostConnected ? 'Aguardando o host escolher um jogo…' : 'Aguardando o host se conectar…')
     ),

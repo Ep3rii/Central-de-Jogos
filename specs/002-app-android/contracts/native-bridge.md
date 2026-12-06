@@ -99,3 +99,36 @@ painel fora da tela (botão início, tela apagada, outro app aberto).
    `onCloseRequested: () => closeRoom(false)`: fecha sem perguntar e volta à central.
 4. `trustLoopback` fica **desligado** no app: qualquer outro app do celular alcança `127.0.0.1`, então
    loopback não dá privilégio de host. Outro aparelho controla a sala só com a chave (`/host?key=…`).
+
+## ThemeBridge (feature 007, 3.3.0)
+
+Contrato completo: [native-theme.md](../../007-tema-claro-escuro/contracts/native-theme.md). O plugin
+`LocalServer` acima não muda. `ThemeBridge` (`com.juntaai.app.ThemeBridge`) é um segundo plugin
+Capacitor, registrado em `MainActivity` antes de `super.onCreate` junto do `LocalServerPlugin`. Ele
+**não tem métodos chamáveis** pelo JavaScript; só usa ganchos do ciclo de vida. `MainActivity` também
+chama `EdgeToEdge.enable` com `SystemBarStyle.auto(TRANSPARENT, TRANSPARENT)` nas duas barras:
+barras transparentes, com os ícones no modo do sistema até a página informar o tema.
+
+| Gancho | Efeito |
+| --- | --- |
+| `load()` (antes do primeiro `loadUrl`) | Fundo da WebView = `@color/juntaai_background` (creme no claro, marinho no escuro). Se `DOCUMENT_START_SCRIPT` for suportado, injeta em toda página (origem `*`) `window.__juntaaiSystemDark=<bool>;`. Se `WEB_MESSAGE_LISTENER` for suportado, registra o objeto `JuntaAiTheme` (origem `*`). |
+| Mensagem em `JuntaAiTheme` | `"light"` → ícones escuros nas barras de status e navegação; `"dark"` → ícones claros. Outra mensagem é ignorada. Roda na thread principal e guarda o último tema recebido. |
+| `handleOnConfigurationChanged` (modo noturno mudou) | Troca o script de início pelo novo valor (próximas páginas), atualiza o fundo da WebView, dispara na página atual `window` › `juntaai:systemtheme` com `detail = { dark: <bool> }` e reaplica o último tema recebido (o `SystemBars` do Capacitor reaplica o estilo antigo no mesmo evento). |
+
+Lado da página (`public/js/theme-boot.js` e `public/js/theme.js`):
+
+- `theme-boot.js` usa `window.__juntaaiSystemDark` quando é booleano (antes de `matchMedia`).
+- `initTheme()` e cada tema aplicado chamam `JuntaAiTheme.postMessage('light'|'dark')`, se o objeto
+  existir.
+- `juntaai:systemtheme`: em Automático, a página reaplica o tema com `detail.dark` e responde com o
+  tema novo; com escolha manual (Claro/Escuro), ignora.
+
+**Sem `androidx.webkit`** (recursos não suportados pelo WebView do aparelho): o app funciona igual,
+mas as barras ficam no modo do sistema e a página usa só `matchMedia` (comportamento degradado
+aceito). `android/app/build.gradle` declara `androidx.webkit:webkit` só para compilar contra a
+biblioteca, que já vai no APK pelo `capacitor-android`.
+
+**Segurança:** `JuntaAiTheme` fica disponível em qualquer origem carregada na WebView (é assim que a
+sala aberta em outro aparelho alcança as barras). O único efeito possível é trocar a cor dos ícones
+das barras do sistema; nenhum outro dado ou plugin é exposto, e o `LocalServer` continua sem
+privilégio de loopback.
