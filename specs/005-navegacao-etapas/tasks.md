@@ -118,7 +118,7 @@ Projeto único (plan.md › Structure Decision): telas em `public/js/` e `public
 - [X] T022 Rodar o E2E de layout e corrigir os defeitos encontrados (em qualquer arquivo de tela/CSS); guardar as capturas do SC-005
 - [X] T023 [P] Atualizar `README.md` (fluxo Início → Criar / Entrar, nome da sala só no app) e a seção de contrato de plugin se a faixa LS pedir algo dos jogos novos em `specs/001-central-jogos-bingo/contracts/game-plugin.md`
 - [X] T024 `npm test`, `npx cap sync android`, `android/gradlew.bat assembleDebug` e E2E no emulador (S10e 1080×2280 densidade 480 e Tab 1600×2560 densidade 320, retrato e paisagem): fluxo novo, "voltar" do Android em cada etapa (Criar/Entrar → Início → minimizar), busca de salas, "Jogar também", jogos em paisagem; medir SC-001/SC-002 (toques)
-- [ ] T025 Revisão independente (código + E2E) e correção dos achados; versão 3.2.0 em `package.json`, `package-lock.json`, `public/core/api.js` e `android/app/build.gradle` (`versionName "3.2.0"`, `versionCode 13`); atualizar `PENDENCIAS.md` e publicar o APK como **teste** com a CI verde
+- [X] T025 Revisão independente (código + E2E) e correção dos achados; versão 3.2.0 em `package.json`, `package-lock.json`, `public/core/api.js` e `android/app/build.gradle` (`versionName "3.2.0"`, `versionCode 13`); atualizar `PENDENCIAS.md` e publicar o APK como **teste** com a CI verde
 - [ ] T026 Validar o quickstart.md › Manual em **pelo menos 2 aparelhos reais** (SC-007) e registrar em `PENDENCIAS.md`; só então tirar a P17 das pendências (até lá, o release continua como teste)
 
 ---

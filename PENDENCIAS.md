@@ -61,6 +61,7 @@ Legenda de prioridade: 🔴 alta · 🟠 média · 🟢 baixa
 ## Histórico
 
 <!-- Uma linha por commit, a mais recente no topo: data — resumo — itens afetados -->
+- 2026-12-06 — Release v3.2.0-teste publicado (APK da CI); T025 concluída — P17 aguarda T026 (2 aparelhos reais).
 - 2026-12-06 — Feature 005 implementada (3.2.0, versionCode 13): central em etapas (`central-nav.js`, `rooms-discovery.js`, `central-create.js`, `central-join.js`), casca `in-game` do host, faixa de paisagem baixa (app, Bingo, Velha), E2E de layout; correções da revisão (corrida ao reiniciar a busca nativa, tentativa de entrar que navegava depois de sair de Entrar, `juntaai.seenRooms` só com a última busca, barra do jogo do host e cartela do Bingo em 568×320) — avança P17.
 - 2026-12-06 — Spec 005: correções do `/speckit-analyze` (19 achados: barras do host numa linha em paisagem, app simulado no E2E, citações de campos, ordem das tarefas de CSS, SC-004 mensurável, `juntaai.seenRooms`, versionCode 13) — avança P17.
 - 2026-12-06 — Spec 005: `/speckit-tasks` (26 tarefas por história) — avança P17.
